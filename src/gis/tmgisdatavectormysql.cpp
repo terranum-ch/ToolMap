@@ -39,7 +39,8 @@ bool tmGISDataVectorMYSQL::CheckGeometryFields(const wxString& tablename) {
         _T("SELECT COLUMN_NAME from INFORMATION_SCHEMA.COLUMNS WHERE ")
         _T("table_schema=\"%s\" AND table_name='%s' ")
         _T("AND COLUMN_NAME IN ('%s','%s');"),
-        m_DB->DataBaseGetName().c_str(), tablename.c_str(), tmGISMYSQL_FIELD1.c_str(), tmGISMYSQL_FIELD2.c_str());
+        DataBase::DataBaseEscapeString(m_DB->DataBaseGetName()), DataBase::DataBaseEscapeString(tablename),
+        tmGISMYSQL_FIELD1.c_str(), tmGISMYSQL_FIELD2.c_str());
 
     if (!m_DB->DataBaseQuery(sSentence)) {
         if (IsLoggingEnabled()) {
@@ -387,7 +388,8 @@ TM_GIS_SPATIAL_TYPES tmGISDataVectorMYSQL::GetSpatialType() {
         _T("SELECT COLUMN_TYPE from INFORMATION_SCHEMA.COLUMNS WHERE ")
         _T("table_schema=\"%s\" AND ")
         _T("table_name='%s' AND COLUMN_NAME IN ('%s')"),
-        m_DB->DataBaseGetName().c_str(), GetFullFileName().c_str(), tmGISMYSQL_FIELD2.c_str());
+        DataBase::DataBaseEscapeString(m_DB->DataBaseGetName()), DataBase::DataBaseEscapeString(GetFullFileName()),
+        tmGISMYSQL_FIELD2.c_str());
     if (!m_DB->DataBaseQuery(sSentence)) {
         wxLogDebug(_T("Error getting table type"));
         return myRetVal;

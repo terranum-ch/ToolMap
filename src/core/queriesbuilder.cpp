@@ -79,9 +79,11 @@ bool QueriesBuilder::_CreateSelectionQuery() {
                 switch (m_QueryData->m_QueryFields.Item(i)->m_FieldType) {
                     case TM_FIELD_INTEGER:
                     case TM_FIELD_FLOAT:
-                        myBaseQuery.Append(wxString::Format(_T(" layer.%s = %s AND"),
-                                                            m_QueryData->m_QueryFields.Item(i)->m_Fieldname.c_str(),
-                                                            m_QueryData->m_QueryFieldsValues.Item(i).c_str()));
+                        // quoted so that a non-numeric value can't alter the statement,
+                        // MySQL converts it back to a number for the comparison.
+                        myBaseQuery.Append(wxString::Format(
+                            _T(" layer.%s = \"%s\" AND"), m_QueryData->m_QueryFields.Item(i)->m_Fieldname.c_str(),
+                            DataBase::DataBaseEscapeString(m_QueryData->m_QueryFieldsValues.Item(i))));
                         break;
 
                     case TM_FIELD_ENUMERATION: {
@@ -103,9 +105,9 @@ bool QueriesBuilder::_CreateSelectionQuery() {
                     break;
 
                     default:
-                        myBaseQuery.Append(wxString::Format(_T(" layer.%s = \"%s\" AND"),
-                                                            m_QueryData->m_QueryFields.Item(i)->m_Fieldname.c_str(),
-                                                            m_QueryData->m_QueryFieldsValues.Item(i).c_str()));
+                        myBaseQuery.Append(wxString::Format(
+                            _T(" layer.%s = \"%s\" AND"), m_QueryData->m_QueryFields.Item(i)->m_Fieldname.c_str(),
+                            DataBase::DataBaseEscapeString(m_QueryData->m_QueryFieldsValues.Item(i))));
 
                         break;
                 }

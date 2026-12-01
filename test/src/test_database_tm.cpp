@@ -115,3 +115,33 @@ TEST_F(TestDatabaseTM, EditQueriesWithSpecialCharacters) {
 
     EXPECT_TRUE(m_db->DeleteQuery(myQid));
 }
+
+// paths come from the file system and may contain quotes or backslashes
+TEST_F(TestDatabaseTM, ProjectPathsWithSpecialCharacters) {
+    ASSERT_TRUE(m_db->DataBaseOpen(g_TestPathPRJ, g_TestPrj_Edit));
+
+    wxString myOriginalBackup;
+    wxString myOriginalExport;
+    int myOriginalExportType = 0;
+    m_db->GetProjectBackupPath(myOriginalBackup);
+    m_db->GetProjectExportData(myOriginalExportType, myOriginalExport);
+
+    const wxString myPath = wxString(_T("C:\\temp\\new \"folder\"\\O'Brien\\")) + _T("\"; DROP TABLE prj_settings; -- ");
+    wxString myRead;
+    EXPECT_TRUE(m_db->SetProjectBackupPath(myPath));
+    m_db->GetProjectBackupPath(myRead);
+    EXPECT_EQ(myRead, myPath);
+
+    int myExportType = -1;
+    EXPECT_TRUE(m_db->SetProjectExportData(1, myPath));
+    m_db->GetProjectExportData(myExportType, myRead);
+    EXPECT_EQ(myRead, myPath);
+    EXPECT_EQ(myExportType, 1);
+    EXPECT_TRUE(m_db->TableExist(_T("prj_settings")));
+
+    // restore
+    EXPECT_TRUE(m_db->SetProjectBackupPath(myOriginalBackup));
+    EXPECT_TRUE(m_db->SetProjectExportData(myOriginalExportType, myOriginalExport));
+    m_db->GetProjectBackupPath(myRead);
+    EXPECT_EQ(myRead, myOriginalBackup);
+}

@@ -608,9 +608,9 @@ bool tmLayerManager::_ReplaceLayer(const wxFileName& filename, const wxString& o
     // Update database
     wxString myQuery = _T("UPDATE %s SET CONTENT_PATH=\"%s\", CONTENT_NAME=\"%s\" WHERE CONTENT_ID = %ld;");
     wxString myPath = myCompleteName.GetPath();
-    DataBaseTM::ConvertPath(myPath);
     if (!m_DB->DataBaseQuery(
-            wxString::Format(myQuery, TABLE_NAME_TOC, myPath, myCompleteName.GetFullName(), myLayerToReplace->GetID()),
+            wxString::Format(myQuery, TABLE_NAME_TOC, DataBase::DataBaseEscapeString(myPath),
+                             DataBase::DataBaseEscapeString(myCompleteName.GetFullName()), myLayerToReplace->GetID()),
             true)) {
         return false;
     }

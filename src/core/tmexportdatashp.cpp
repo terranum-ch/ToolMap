@@ -454,7 +454,7 @@ bool tmExportDataSHP::AddConcatAttributs(ProjectDefMemoryLayers* layer, PrjDefMe
                 _T("o.OBJECT_CD = ")
                 _T("\"%s\""),
                 myFields, TABLE_NAME_GIS_GENERIC[layer->m_LayerType], TABLE_NAME_GIS_ATTRIBUTION[layer->m_LayerType],
-                TABLE_NAME_OBJECTS, myLayerIndex, myId, myCodes.Item(a));
+                TABLE_NAME_OBJECTS, myLayerIndex, myId, DataBase::DataBaseEscapeString(myCodes.Item(a)));
             if (!m_pDB->DataBaseQuery(myQuery)) {
                 myAttribTxt.Append(_T(";"));
                 continue;

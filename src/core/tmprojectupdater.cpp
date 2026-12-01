@@ -308,8 +308,8 @@ bool tmProjectUpdater::_221to222() {
 
         // add field to dmn_layer_attribut
         myQuery = _T("INSERT INTO %s (LAYER_INDEX, ATTRIBUT_NAME) VALUES (%ld, \"%s\");");
-        if (!m_pDB->DataBaseQueryNoResults(
-                wxString::Format(myQuery, TABLE_NAME_AT_LIST, myLayerIndex.Item(f), myF->m_Fieldname))) {
+        if (!m_pDB->DataBaseQueryNoResults(wxString::Format(myQuery, TABLE_NAME_AT_LIST, myLayerIndex.Item(f),
+                                                            DataBase::DataBaseEscapeString(myF->m_Fieldname)))) {
             wxLogError(_("Error converting field: '%s', project will be incomplete"), myF->m_Fieldname);
             continue;
         }
@@ -325,8 +325,9 @@ bool tmProjectUpdater::_221to222() {
             myQuery = _T("INSERT INTO %s (CODE, DESCRIPTION_0) VALUES (\"%s\",\"%s\")");
             ProjectDefMemoryFieldsCodedVal* myCVal = myF->m_pCodedValueArray.Item(e);
             wxASSERT(myCVal);
-            if (!m_pDB->DataBaseQueryNoResults(
-                    wxString::Format(myQuery, TABLE_NAME_AT_CATALOG, myCVal->m_ValueCode, myCVal->m_ValueName))) {
+            if (!m_pDB->DataBaseQueryNoResults(wxString::Format(myQuery, TABLE_NAME_AT_CATALOG,
+                                                                DataBase::DataBaseEscapeString(myCVal->m_ValueCode),
+                                                                DataBase::DataBaseEscapeString(myCVal->m_ValueName)))) {
                 wxLogError(_("Adding ennumeration: '%s' from layer '%s' failed"), myCVal->m_ValueName,
                            myF->m_Fieldname);
                 continue;
@@ -383,9 +384,9 @@ bool tmProjectUpdater::_221to222() {
             ProjectDefMemoryFieldsCodedVal* myCVal = myF->m_pCodedValueArray.Item(e);
             wxASSERT(myCVal);
             myQuery = _T("UPDATE %s%ld SET %s=\"%ld\" WHERE %s=\"%s\"");
-            if (m_pDB->DataBaseQueryNoResults(wxString::Format(myQuery, TABLE_NAME_LAYER_AT, myLayerIndex.Item(f),
-                                                               myF->m_Fieldname, myCVal->m_ValueID, myF->m_Fieldname,
-                                                               myCVal->m_ValueName)) == false) {
+            if (m_pDB->DataBaseQueryNoResults(wxString::Format(
+                    myQuery, TABLE_NAME_LAYER_AT, myLayerIndex.Item(f), myF->m_Fieldname, myCVal->m_ValueID,
+                    myF->m_Fieldname, DataBase::DataBaseEscapeString(myCVal->m_ValueName))) == false) {
                 wxLogError(_("Error setting enumeration value from '%s' to '%ld'"), myCVal->m_ValueName,
                            myCVal->m_ValueID);
                 continue;
@@ -448,7 +449,7 @@ bool tmProjectUpdater::_225to226() {
     wxString myQuery =
         _T(" SELECT * FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = \"%s\" AND TABLE_NAME = 'prj_settings' AND ")
         _T("COLUMN_NAME = 'PRJ_LANG_ACTIVE'");
-    if (!m_pDB->DataBaseQuery(wxString::Format(myQuery, m_pDB->DataBaseGetName()))) {
+    if (!m_pDB->DataBaseQuery(wxString::Format(myQuery, DataBase::DataBaseEscapeString(m_pDB->DataBaseGetName())))) {
         return false;
     }
 

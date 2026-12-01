@@ -137,7 +137,8 @@ bool tmProjectMerge::_HasSimilarResults(DataBase* db, const wxString& query, lon
     wxArrayString mySlaveResults;
 
     // query 1
-    if (!db->DataBaseQuery(wxString::Format(query, m_MasterFileName.GetFullName()), true)) {
+    if (!db->DataBaseQuery(wxString::Format(query, DataBase::DataBaseEscapeString(m_MasterFileName.GetFullName())),
+                           true)) {
         return false;
     }
 
@@ -152,7 +153,8 @@ bool tmProjectMerge::_HasSimilarResults(DataBase* db, const wxString& query, lon
     db->DataBaseClearResults();
 
     // query 2
-    if (!db->DataBaseQuery(wxString::Format(query, m_SlaveFileName.GetFullName()), true)) {
+    if (!db->DataBaseQuery(wxString::Format(query, DataBase::DataBaseEscapeString(m_SlaveFileName.GetFullName())),
+                           true)) {
         return false;
     }
 
@@ -195,7 +197,8 @@ bool tmProjectMerge::_CopyUpdateTable(const wxString& tablename, const wxString&
     wxASSERT(newids);
 
     // check table existance
-    if (!m_DB->DataBaseQuery(wxString::Format(_T("SHOW TABLES LIKE \"%s\""), tablename), true)) {
+    if (!m_DB->DataBaseQuery(wxString::Format(_T("SHOW TABLES LIKE \"%s\""), DataBase::DataBaseEscapeString(tablename)),
+                             true)) {
         return false;
     }
     if (!m_DB->DataBaseHasResults()) {

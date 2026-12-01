@@ -46,10 +46,7 @@ void ProjectPropertiesDLG::OnSaveButton(wxCommandEvent& event) {
     wxString myExportPath = m_DLGPS_Export_Path->GetPath();
     int iSelExportType = m_DLGPS_Export_Type_Choice->GetSelection();
 
-    // update path for windows, does nothing if path is unix
-    DataBaseTM::ConvertPath(myBackupPath);
-    DataBaseTM::ConvertPath(myExportPath);
-
+    // paths are escaped by DataBaseTM when saved
     // check that the project data is defined
     // otherwise we have a big problem :-)
     if (m_DBHandler->IsProjectDataDefined()) {

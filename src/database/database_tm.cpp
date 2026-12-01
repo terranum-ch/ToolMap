@@ -338,7 +338,7 @@ bool DataBaseTM::CreateEmptyTMDatabase() {
 }
 
 bool DataBaseTM::TableExist(const wxString& tablename) {
-    wxString mySentence = _T("SHOW TABLES LIKE \"") + tablename + _T("\"");
+    wxString mySentence = _T("SHOW TABLES LIKE \"") + DataBaseEscapeString(tablename) + _T("\"");
     if (!DataBaseQuery(mySentence)) return false;
 
     if (!DataBaseHasResults()) return false;
@@ -473,6 +473,9 @@ bool DataBaseTM::SetProjectData(PrjDefMemManage* pPrjDefinition) {
     // prepare data
     wxString sUnit = PRJDEF_UNIT_TYPE_STRING[pPrjDefinition->m_PrjUnitType];
     wxString sProj = PRJDEF_PROJ_TYPE_STRING[pPrjDefinition->m_PrjProjType];
+    wxString sName = DataBaseEscapeString(pPrjDefinition->m_PrjName);
+    wxString sAuthors = DataBaseEscapeString(pPrjDefinition->m_PrjAuthors);
+    wxString sSummary = DataBaseEscapeString(pPrjDefinition->m_PrjSummary);
     wxString sSentence = _T("");
 
     if (!IsProjectDataDefined()) {
@@ -480,8 +483,8 @@ bool DataBaseTM::SetProjectData(PrjDefMemManage* pPrjDefinition) {
             _T("INSERT INTO %s (PRJ_UNIT, PRJ_PROJECTION,")
             _T("PRJ_NAME, PRJ_VERSION, PRJ_AUTHORS, PRJ_SUMMARY) ")
             _T(" VALUES (\"%s\",\"%s\",\"%s\",%d,\"%s\",\"%s\")"),
-            TABLE_NAME_PRJ_SETTINGS.c_str(), sUnit.c_str(), sProj.c_str(), pPrjDefinition->m_PrjName.c_str(),
-            TM_DATABASE_VERSION, pPrjDefinition->m_PrjAuthors.c_str(), pPrjDefinition->m_PrjSummary.c_str());
+            TABLE_NAME_PRJ_SETTINGS.c_str(), sUnit.c_str(), sProj.c_str(), sName, TM_DATABASE_VERSION, sAuthors,
+            sSummary);
 
     } else
         sSentence = wxString::Format(
@@ -489,8 +492,8 @@ bool DataBaseTM::SetProjectData(PrjDefMemManage* pPrjDefinition) {
             _T("PRJ_UNIT = \"%s\", PRJ_PROJECTION = \"%s\", ")
             _T("PRJ_NAME = \"%s\", PRJ_VERSION = %d, ")
             _T("PRJ_AUTHORS = \"%s\", PRJ_SUMMARY = \"%s\""),
-            TABLE_NAME_PRJ_SETTINGS.c_str(), sUnit.c_str(), sProj.c_str(), pPrjDefinition->m_PrjName.c_str(),
-            TM_DATABASE_VERSION, pPrjDefinition->m_PrjAuthors.c_str(), pPrjDefinition->m_PrjSummary.c_str());
+            TABLE_NAME_PRJ_SETTINGS.c_str(), sUnit.c_str(), sProj.c_str(), sName, TM_DATABASE_VERSION, sAuthors,
+            sSummary);
 
     // processing request
     if (DataBaseQueryNoResults(sSentence)) {
@@ -625,7 +628,7 @@ bool DataBaseTM::SetProjectExportData(int iExportType, const wxString& spath) {
     wxString sSentence = wxString::Format(
         _T("UPDATE %s SET PRJ_EXPORT_PATH = \"%s\", ")
         _T("PRJ_EXPORT_TYPE = %d; "),
-        TABLE_NAME_PRJ_SETTINGS.c_str(), spath.c_str(), iExportType);
+        TABLE_NAME_PRJ_SETTINGS.c_str(), DataBaseEscapeString(spath), iExportType);
     if (DataBaseQuery(sSentence)) return TRUE;
 
     wxLogError(_T("Not able to update project export path : %s"), sSentence.c_str());
@@ -642,7 +645,7 @@ bool DataBaseTM::SetProjectLastExported(const wxArrayString& layers) {
     }
 
     wxString sSentence = wxString::Format(_T("UPDATE %s SET PRJ_LAST_EXPORTED = \"%s\"; "),
-                                          TABLE_NAME_PRJ_SETTINGS.c_str(), layersList.c_str());
+                                          TABLE_NAME_PRJ_SETTINGS.c_str(), DataBaseEscapeString(layersList));
     if (DataBaseQuery(sSentence)) return TRUE;
 
     wxLogError(_T("Not able to update last exported layers : %s"), sSentence.c_str());
@@ -651,7 +654,7 @@ bool DataBaseTM::SetProjectLastExported(const wxArrayString& layers) {
 
 bool DataBaseTM::SetProjectBackupPath(const wxString& spath) {
     wxString sSentence = wxString::Format(_T("UPDATE %s SET PRJ_BACKUP_PATH = \"%s\"; "),
-                                          TABLE_NAME_PRJ_SETTINGS.c_str(), spath.c_str());
+                                          TABLE_NAME_PRJ_SETTINGS.c_str(), DataBaseEscapeString(spath));
 
     if (DataBaseQuery(sSentence)) return TRUE;
 
@@ -764,7 +767,8 @@ int DataBaseTM::GetProjectBackupPath(wxString& spath) {
 /*************************** LAYER DATABASE FUNCTION ****************************/
 bool DataBaseTM::AddLayer(ProjectDefMemoryLayers* myLayer) {
     wxString sSentence = _T("INSERT INTO ") + TABLE_NAME_LAYERS + _T(" (TYPE_CD, LAYER_NAME) VALUES ");
-    wxString sValues = wxString::Format(_T("(%d,'%s')"), myLayer->m_LayerType, myLayer->m_LayerName.c_str());
+    wxString sValues = wxString::Format(_T("(%d,'%s')"), myLayer->m_LayerType,
+                                        DataBaseEscapeString(myLayer->m_LayerName));
     sSentence.Append(sValues);
 
     if (DataBaseQueryNoResults(sSentence)) {
@@ -788,7 +792,8 @@ bool DataBaseTM::AddLayerPolygonDefaultBorder(ProjectDefMemoryLayers* myLayer) {
         _T("INSERT INTO ") + TABLE_NAME_OBJECTS +
             _T(" (OBJECT_CD, OBJECT_TYPE_CD, THEMATIC_LAYERS_LAYER_INDEX, OBJECT_DESC_0) VALUES ")
             _T("(%d, %d, %d, \"%s\")"),
-        GetActiveLayerId() * 1000, LAYER_LINE, GetActiveLayerId(), myLayer->m_LayerPolygonDefaultValue.c_str());
+        GetActiveLayerId() * 1000, LAYER_LINE, GetActiveLayerId(),
+        DataBaseEscapeString(myLayer->m_LayerPolygonDefaultValue));
     if (DataBaseQueryNoResults(sSentence))
         return true;
     else
@@ -798,7 +803,7 @@ bool DataBaseTM::AddLayerPolygonDefaultBorder(ProjectDefMemoryLayers* myLayer) {
 
 void DataBaseTM::SetActiveLayerId(ProjectDefMemoryLayers* myLayer) {
     wxString sSentence = _T("SELECT LAYER_INDEX FROM ") + TABLE_NAME_LAYERS + _(" WHERE LAYER_NAME = ");
-    wxString sValues = wxString::Format(_T("'%s'"), myLayer->m_LayerName.c_str());
+    wxString sValues = wxString::Format(_T("'%s'"), DataBaseEscapeString(myLayer->m_LayerName));
     sSentence.Append(sValues);
 
     long myIndex = wxNOT_FOUND;
@@ -867,10 +872,11 @@ bool DataBaseTM::UpdateLayer(ProjectDefMemoryLayers* myLayer, wxString& sSqlSent
     // update or insert statement based on the m_layerID
     // greater than 1 for update and 0 if insert is required
     if (myLayer->m_LayerID > 0) {
-        sSqlSentence.Append(wxString::Format(
-            _T(" UPDATE %s SET TYPE_CD = %d, LAYER_NAME = \"%s\"")
-            _T(" WHERE LAYER_INDEX = %d; "),
-            TABLE_NAME_LAYERS.c_str(), myLayer->m_LayerType, myLayer->m_LayerName.c_str(), myLayer->m_LayerID));
+        sSqlSentence.Append(
+            wxString::Format(_T(" UPDATE %s SET TYPE_CD = %d, LAYER_NAME = \"%s\"")
+                             _T(" WHERE LAYER_INDEX = %d; "),
+                             TABLE_NAME_LAYERS.c_str(), myLayer->m_LayerType,
+                             DataBaseEscapeString(myLayer->m_LayerName), myLayer->m_LayerID));
         return true;
     } else {
         // we need to insert layer immediately to get the real layer_ID.
@@ -878,7 +884,7 @@ bool DataBaseTM::UpdateLayer(ProjectDefMemoryLayers* myLayer, wxString& sSqlSent
         sInsertSentence = wxString::Format(
             _T(" INSERT INTO %s (TYPE_CD, LAYER_NAME) ")
             _T("VALUES (%d,\"%s\"); "),
-            TABLE_NAME_LAYERS.c_str(), myLayer->m_LayerType, myLayer->m_LayerName.c_str());
+            TABLE_NAME_LAYERS.c_str(), myLayer->m_LayerType, DataBaseEscapeString(myLayer->m_LayerName));
         if (DataBaseQueryNoResults(sInsertSentence)) {
             // get the last inserted id
             myLastInsertedId = DataBaseGetLastInsertedID();
@@ -969,8 +975,9 @@ bool DataBaseTM::AddObject(ProjectDefMemoryObjects* myObject, int DBlayerIndex) 
 
     wxString sSentence = _T("INSERT INTO ") + TABLE_NAME_OBJECTS +
                          _T(" (OBJECT_CD, OBJECT_TYPE_CD, THEMATIC_LAYERS_LAYER_INDEX, OBJECT_DESC_0) VALUES ");
-    wxString sValues = wxString::Format(_T("(\"%s\", %d, %d,\"%s\")"), myObject->m_ObjectCode, myObject->m_ObjectType,
-                                        DBlayerIndex, myObject->m_ObjectName.c_str());
+    wxString sValues = wxString::Format(_T("(\"%s\", %d, %d,\"%s\")"), DataBaseEscapeString(myObject->m_ObjectCode),
+                                        myObject->m_ObjectType, DBlayerIndex,
+                                        DataBaseEscapeString(myObject->m_ObjectName));
     sSentence.Append(sValues);
     if (DataBaseQueryNoResults(sSentence)) {
         return true;
@@ -1006,16 +1013,17 @@ bool DataBaseTM::EditObject(ProjectDefMemoryObjects* myObject) {
             _T("INSERT INTO %s ")
             _T("(OBJECT_CD, OBJECT_TYPE_CD, THEMATIC_LAYERS_LAYER_INDEX, OBJECT_DESC_0, OBJECT_ISFREQ) ")
             _T("VALUES (\"%s\", %d, %d, \"%s\", %d)"),
-            TABLE_NAME_OBJECTS.c_str(), myObject->m_ObjectCode, myObject->m_ObjectType, GetActiveLayerId(),
-            myObject->m_ObjectName.c_str(), (int)myObject->m_ObjectFreq);
+            TABLE_NAME_OBJECTS.c_str(), DataBaseEscapeString(myObject->m_ObjectCode), myObject->m_ObjectType,
+            GetActiveLayerId(), DataBaseEscapeString(myObject->m_ObjectName), (int)myObject->m_ObjectFreq);
         // sentence for update
         wxString sUpdate = wxString::Format(
             _T("UPDATE %s ")
             _T("SET OBJECT_CD = \"%s\", OBJECT_TYPE_CD=%d, THEMATIC_LAYERS_LAYER_INDEX = %d,")
             _T("OBJECT_DESC_0 = \"%s\", OBJECT_ISFREQ = %d ")
             _T("WHERE OBJECT_ID = %ld"),
-            TABLE_NAME_OBJECTS.c_str(), myObject->m_ObjectCode, myObject->m_ObjectType, GetActiveLayerId(),
-            myObject->m_ObjectName.c_str(), (int)myObject->m_ObjectFreq, myObject->m_ObjectID);
+            TABLE_NAME_OBJECTS.c_str(), DataBaseEscapeString(myObject->m_ObjectCode), myObject->m_ObjectType,
+            GetActiveLayerId(), DataBaseEscapeString(myObject->m_ObjectName), (int)myObject->m_ObjectFreq,
+            myObject->m_ObjectID);
 
         // if id >= 0 we update (item exist)
         // otherwise we insert (item dosen't exist)
@@ -1325,7 +1333,7 @@ bool DataBaseTM::GetFields(PrjMemFieldArray& fieldarray, ProjectDefMemoryLayers*
         _T(" INFORMATION_SCHEMA.COLUMNS Where table_schema = \"%s\" and")
         _T(" table_name = \"%s%d\" AND COLUMN_NAME NOT IN ('OBJECT_ID', 'LAYER_AT_ID')");
 
-    wxString sSentence = wxString::Format(sStatmt, DataBaseGetName().c_str(), TABLE_NAME_LAYER_AT.c_str(),
+    wxString sSentence = wxString::Format(sStatmt, DataBaseEscapeString(DataBaseGetName()), TABLE_NAME_LAYER_AT.c_str(),
                                           actuallayer->m_LayerID);
     if (!DataBaseQuery(sSentence)) {
         return false;
@@ -1419,10 +1427,11 @@ bool DataBaseTM::UpdateField(ProjectDefMemoryFields* myField, int iLayer, wxStri
         wxString myQuery = wxEmptyString;
         if (IsNewField) {
             myQuery = wxString::Format(_T("INSERT INTO %s (LAYER_INDEX, ATTRIBUT_NAME) VALUES (%d, \"%s\")"),
-                                       TABLE_NAME_AT_LIST, iLayer, myField->m_Fieldname);
+                                       TABLE_NAME_AT_LIST, iLayer, DataBaseEscapeString(myField->m_Fieldname));
         } else {
             myQuery = wxString::Format(_T("UPDATE %s SET ATTRIBUT_NAME=\"%s\" WHERE ATTRIBUT_ID=%d"),
-                                       TABLE_NAME_AT_LIST, myField->m_Fieldname, myField->m_FieldID);
+                                       TABLE_NAME_AT_LIST, DataBaseEscapeString(myField->m_Fieldname),
+                                       myField->m_FieldID);
         }
         if (!DataBaseQueryNoResults(myQuery)) {
             return false;
@@ -1440,11 +1449,12 @@ bool DataBaseTM::UpdateField(ProjectDefMemoryFields* myField, int iLayer, wxStri
             wxString myQ = wxEmptyString;
             if (myFieldVal->m_ValueID == wxNOT_FOUND) {
                 myQ = wxString::Format(_T("INSERT INTO %s (CODE, DESCRIPTION_0) VALUES (\"%s\", \"%s\")"),
-                                       TABLE_NAME_AT_CATALOG, myFieldVal->m_ValueCode, myFieldVal->m_ValueName);
+                                       TABLE_NAME_AT_CATALOG, DataBaseEscapeString(myFieldVal->m_ValueCode),
+                                       DataBaseEscapeString(myFieldVal->m_ValueName));
             } else {
                 myQ = wxString::Format(_T("UPDATE %s SET CODE=\"%s\", DESCRIPTION_0=\"%s\" WHERE CATALOG_ID=%ld"),
-                                       TABLE_NAME_AT_CATALOG, myFieldVal->m_ValueCode, myFieldVal->m_ValueName,
-                                       myFieldVal->m_ValueID);
+                                       TABLE_NAME_AT_CATALOG, DataBaseEscapeString(myFieldVal->m_ValueCode),
+                                       DataBaseEscapeString(myFieldVal->m_ValueName), myFieldVal->m_ValueID);
             }
             if (!DataBaseQueryNoResults(myQ)) {
                 continue;
@@ -1513,7 +1523,7 @@ bool DataBaseTM::DeleteField(wxArrayString& myFields, int iLayer, wxString& sSql
         // delete enumerations from catalog if needed!
         wxString myQuery = wxString::Format(
             _T("SELECT ATTRIBUT_ID FROM %s WHERE LAYER_INDEX=%d AND ATTRIBUT_NAME=\"%s\""), TABLE_NAME_AT_LIST, iLayer,
-            myFields.Item(i - 1));
+            DataBaseEscapeString(myFields.Item(i - 1)));
         if (!DataBaseQuery(myQuery)) {
             wxLogError(_("Error selecting attribut id"));
             return false;
@@ -1758,6 +1768,7 @@ bool DataBaseTM::SetRank(ListGenReport* list, int icol, const wxString& stable, 
 
         // if this is a string value we add brackets...
         if (bStringType) {
+            myText = DataBaseEscapeString(myText);
             myText.Prepend(_T("\""));
             myText.Append(_T("\""));
         }
@@ -2083,16 +2094,16 @@ tmLayerProperties* DataBaseTM::GetNextTOCEntry(bool userelativepath) {
 long DataBaseTM::AddTOCLayer(tmLayerProperties* item) {
     wxString myPath = item->GetName().GetPath();
 
-    // converting path to windows path
-    // do nothing if not a windows path.
-    DataBaseTM::ConvertPath(myPath);
+    // escaping also doubles the windows path separators
+    myPath = DataBaseEscapeString(myPath);
 
     wxString sSentence = wxString::Format(_T("INSERT INTO ") + TABLE_NAME_TOC +
                                               _T(" (TYPE_CD, CONTENT_PATH, CONTENT_NAME,")
                                               _T("CONTENT_STATUS, GENERIC_LAYERS) ") +
                                               _T(" VALUES ( %d, \"%s\", \"%s\", %d, %d ); "),
-                                          item->GetSpatialType(), myPath, item->GetName().GetFullName().c_str(),
-                                          item->IsVisible(), item->GetType());
+                                          item->GetSpatialType(), myPath,
+                                          DataBaseEscapeString(item->GetName().GetFullName()), item->IsVisible(),
+                                          item->GetType());
 
     if (!DataBaseQueryNoResults(sSentence)) {
         wxLogError(_T("Error inserting layer into database : %s"), sSentence.c_str());
@@ -2126,9 +2137,8 @@ bool DataBaseTM::RemoveTOCLayer(const long& itemid) {
 void DataBaseTM::PrepareTOCStatusUpdate(wxString& sentence, tmLayerProperties* item, int itemRank,
                                         const wxString& symbology) {
     wxString myPath = item->GetName().GetPath();
-    // converting path to windows path
-    // do nothing if not a windows path.
-    DataBaseTM::ConvertPath(myPath);
+    // escaping also doubles the windows path separators
+    myPath = DataBaseEscapeString(myPath);
     wxString myLabelDef = DataBaseEscapeString(item->GetLabelDefinition());
 
     sentence.Append(
@@ -2137,7 +2147,7 @@ void DataBaseTM::PrepareTOCStatusUpdate(wxString& sentence, tmLayerProperties* i
                              _T(" VERTEX_FLAGS = %d, CONTENT_PATH=\"%s\", LABEL_VISIBLE = %d, LABEL_DEF = \"%s\",")
                              _T(" PARENT_ID=%ld ")
                              _T(" WHERE CONTENT_ID = %ld; "),
-                         item->IsVisible(), itemRank, symbology.c_str(), item->GetVertexFlags(), myPath,
+                         item->IsVisible(), itemRank, DataBaseEscapeString(symbology), item->GetVertexFlags(), myPath,
                          item->IsLabelVisible(), myLabelDef, item->GetLayerParentId(), item->GetID()));
 }
 
@@ -2411,7 +2421,7 @@ bool DataBaseTM::EditShortcut(int shortcutkey, const wxString& description, cons
     wxString sSentence = wxString::Format(
         _T("UPDATE %s SET SHORTCUT_DESC = ")
         _T(" \"%s\" WHERE SHORTCUT_CD = %d; "),
-        TABLE_NAME_SHORTCUT_DMN.c_str(), description.c_str(), shortcutkey);
+        TABLE_NAME_SHORTCUT_DMN.c_str(), DataBaseEscapeString(description), shortcutkey);
     sSentence.Append(
         wxString::Format(_T("DELETE FROM %s WHERE SHORTCUT_CD = %d; "), TABLE_NAME_SHORTCUT_LIST.c_str(), shortcutkey));
 
