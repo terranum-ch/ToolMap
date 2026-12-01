@@ -39,6 +39,9 @@
 #include "tmlayerpropertiesdef.h"        // for LoadQueries
 #include "tmsymbolpendef.h"              // pen and brush defintions
 
+class tmGISDataVectorSHP;
+class tmLayerProperties;
+
 const int ID_LINESSYMBOLOGY = 10079;
 // const int ID_SYMDLG_NOTEBOOK = 10116;
 const int ID_SYMDLG_PANEL = 10159;
@@ -73,6 +76,11 @@ class tmSymbolDLG : public wxDialog {
     void _LoadQueries(wxChoice* choicectrl, TOC_GENERIC_NAME toctarget);
 
   public:
+    // Loads the shapefile of a layer for the rule dialogs. Returns nullptr (and
+    // logs an error) if the file can't be opened (moved, deleted, ...).
+    // Caller owns the returned object.
+    static tmGISDataVectorSHP* LoadShapefile(tmLayerProperties* properties);
+
     /// Constructors
     tmSymbolDLG();
 

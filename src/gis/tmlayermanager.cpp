@@ -1373,23 +1373,47 @@ void tmLayerManager::OnZoomRectangleOut(wxCommandEvent& event) {
     _ZoomChanged();
 }
 
+bool tmLayerManager::_GetSelectedFeatureEnvelope(long oid, OGREnvelope& envelope) {
+    // the layer may have been removed, or its file moved or deleted
+    tmLayerProperties* myLayerProp = m_TocCtrl->GetLayerById(m_SelectedData.GetSelectedLayer());
+    if (myLayerProp == nullptr) {
+        wxLogError(_("Unable to find the layer of feature %ld"), oid);
+        return false;
+    }
+
+    std::unique_ptr<tmGISData> myData(tmGISData::LoadLayer(myLayerProp));
+    auto* myVectorData = dynamic_cast<tmGISDataVector*>(myData.get());
+    if (myVectorData == nullptr) {
+        wxLogError(_("Unable to load the layer '%s'"), myLayerProp->GetName().GetFullName());
+        return false;
+    }
+
+    // the feature may have been deleted since it was selected
+    OGRFeature* myFeature = myVectorData->GetFeatureByOID(oid);
+    if (myFeature == nullptr) {
+        wxLogError(_("Feature %ld not found in layer '%s'"), oid, myLayerProp->GetName().GetFullName());
+        return false;
+    }
+
+    OGRGeometry* myGeom = myFeature->GetGeometryRef();
+    if (myGeom == nullptr || myGeom->IsEmpty()) {
+        wxLogError(_("Feature %ld has no geometry"), oid);
+        OGRFeature::DestroyFeature(myFeature);
+        return false;
+    }
+    myGeom->getEnvelope(&envelope);
+    OGRFeature::DestroyFeature(myFeature);
+    return true;
+}
+
 void tmLayerManager::OnZoomToFeature(wxCommandEvent& event) {
     long myOid = event.GetExtraLong();
 
     // getting geometry
-    long myLayerID = m_SelectedData.GetSelectedLayer();
-    tmLayerProperties* myLayerProp = m_TocCtrl->GetLayerById(myLayerID);
-
-    tmGISDataVector* myVectorData = (tmGISDataVector*)tmGISData::LoadLayer(myLayerProp);
-    wxASSERT(myVectorData);
-
-    OGRFeature* myFeature = myVectorData->GetFeatureByOID(myOid);
-    wxASSERT(myFeature);
-    delete myVectorData;
-
     OGREnvelope myEnveloppe;
-    myFeature->GetGeometryRef()->getEnvelope(&myEnveloppe);
-    OGRFeature::DestroyFeature(myFeature);
+    if (!_GetSelectedFeatureEnvelope(myOid, myEnveloppe)) {
+        return;
+    }
 
     // zooming
     vrRealRect myRect;
@@ -1408,19 +1432,10 @@ void tmLayerManager::OnMoveToFeature(wxCommandEvent& event) {
     long myOid = event.GetExtraLong();
 
     // getting geometry
-    long myLayerID = m_SelectedData.GetSelectedLayer();
-    tmLayerProperties* myLayerProp = m_TocCtrl->GetLayerById(myLayerID);
-
-    tmGISDataVector* myVectorData = (tmGISDataVector*)tmGISData::LoadLayer(myLayerProp);
-    wxASSERT(myVectorData);
-
-    OGRFeature* myFeature = myVectorData->GetFeatureByOID(myOid);
-    wxASSERT(myFeature);
-    delete myVectorData;
-
     OGREnvelope myEnveloppe;
-    myFeature->GetGeometryRef()->getEnvelope(&myEnveloppe);
-    OGRFeature::DestroyFeature(myFeature);
+    if (!_GetSelectedFeatureEnvelope(myOid, myEnveloppe)) {
+        return;
+    }
 
     // moving
     vrRealRect myRect;

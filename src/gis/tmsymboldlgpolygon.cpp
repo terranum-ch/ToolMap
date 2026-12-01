@@ -227,10 +227,11 @@ void tmSymbolDLGPolyRule::_CreateControls() {
     m_staticText25->Wrap(-1);
     sbSizer10->Add(m_staticText25, 0, wxALL | wxALIGN_CENTER_VERTICAL, 5);
 
-    // get fields name
-    wxASSERT(m_GISData);
+    // get fields name (none if the file couldn't be opened)
     wxArrayString myFieldsName;
-    m_GISData->GetFieldsName(myFieldsName);
+    if (m_GISData != nullptr) {
+        m_GISData->GetFieldsName(myFieldsName);
+    }
 
     m_CategoryColumnCtrl = new wxChoice(m_panel1, wxID_ANY, wxDefaultPosition, wxDefaultSize, myFieldsName, 0);
     m_CategoryColumnCtrl->SetSelection(0);
@@ -331,7 +332,10 @@ void tmSymbolDLGPolyRule::OnBtnClassify(wxCommandEvent& event) {
     tmSymbolRuleManager::RuleArrayClear(&m_Rules);
 
     wxArrayString myFieldValues;
-    wxASSERT(m_GISData);
+    if (m_GISData == nullptr || m_CategoryColumnCtrl->GetSelection() == wxNOT_FOUND) {
+        wxLogError(_("No field available for classifying this layer"));
+        return;
+    }
     wxString myFieldName = m_CategoryColumnCtrl->GetString(m_CategoryColumnCtrl->GetSelection());
     if (!m_GISData->GetDistinctFieldsValue(myFieldName, myFieldValues)) {
         wxLogError(_("Unable to get fields values for '%s'"), myFieldName);
@@ -584,7 +588,7 @@ bool tmSymbolDLGPolyRule::TransferDataFromWindow() {
 tmSymbolDLGPolyRule::tmSymbolDLGPolyRule(wxWindow* parent, tmLayerProperties* layerproperties, wxWindowID id,
                                          const wxString& caption, const wxPoint& pos, const wxSize& size, long style) {
     m_LayerProperties = layerproperties;
-    m_GISData = (tmGISDataVectorSHP*)tmGISData::LoadLayer(m_LayerProperties);
+    m_GISData = tmSymbolDLG::LoadShapefile(m_LayerProperties);
     tmSymbolDLGPolyRule::Create(parent, id, caption, pos, size, style);
 }
 
@@ -596,6 +600,7 @@ tmSymbolDLGPolyRule::~tmSymbolDLGPolyRule() {
         m_Rules.RemoveAt(0);
     }
     wxDELETE(m_ImgList);
+    wxDELETE(m_GISData);
 }
 
 bool tmSymbolDLGPolyRule::Create(wxWindow* parent, wxWindowID id, const wxString& caption, const wxPoint& pos,

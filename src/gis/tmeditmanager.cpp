@@ -1808,26 +1808,45 @@ bool tmEditManager::CreateIntersections() {
         return false;
     }
 
-    OGRFeature* myFeature = mySelLayer->GetFeatureByOID(m_SelectedData->GetSelectedUnique());
-    wxASSERT(myFeature);
-
-    OGRLineString* myOGRSelLine = (OGRLineString*)myFeature->GetGeometryRef();
-    wxASSERT(myOGRSelLine);
+    OGRFeature* myFeature = nullptr;
+    OGRLineString* myOGRSelLine = _GetLineFeature(mySelLayer, m_SelectedData->GetSelectedUnique(), &myFeature);
+    if (myOGRSelLine == nullptr) {
+        wxDELETE(mySelLayer);
+        return false;
+    }
 
     // Get all line crossing
     wxArrayLong* myLinesCrossing = mySelLayer->SearchIntersectingGeometry(myOGRSelLine);
     if (myLinesCrossing == NULL || myLinesCrossing->GetCount() == 0) {
         OGRFeature::DestroyFeature(myFeature);
+        wxDELETE(myLinesCrossing);
+        wxDELETE(mySelLayer);
         wxLogWarning(_T("No intersections found"));
         return false;
     }
 
+    // LinesCrossing and myLinesCrossing must stay aligned (same index = same line),
+    // so lines that can't be read are removed from both.
     OGRMultiLineString LinesCrossing;
+    wxArrayLong myValidCrossing;
     for (unsigned int j = 0; j < myLinesCrossing->GetCount(); j++) {
-        OGRFeature* myTempFeature = mySelLayer->GetFeatureByOID(myLinesCrossing->Item(j));
-        wxASSERT(myTempFeature);
-        LinesCrossing.addGeometry(myTempFeature->GetGeometryRef());
+        OGRFeature* myTempFeature = nullptr;
+        OGRLineString* myTempLine = _GetLineFeature(mySelLayer, myLinesCrossing->Item(j), &myTempFeature);
+        if (myTempLine == nullptr) {
+            continue;
+        }
+        if (LinesCrossing.addGeometry(myTempLine) == OGRERR_NONE) {
+            myValidCrossing.Add(myLinesCrossing->Item(j));
+        }
         OGRFeature::DestroyFeature(myTempFeature);
+    }
+    *myLinesCrossing = myValidCrossing;
+    if (myLinesCrossing->GetCount() == 0) {
+        OGRFeature::DestroyFeature(myFeature);
+        wxDELETE(myLinesCrossing);
+        wxDELETE(mySelLayer);
+        wxLogWarning(_T("No intersections found"));
+        return false;
     }
 
     // for selected lines, compute all intersections (with all lines)
@@ -1905,6 +1924,29 @@ bool tmEditManager::CreateIntersections() {
     return true;
 }
 
+OGRLineString* tmEditManager::_GetLineFeature(tmGISDataVector* layer, long oid, OGRFeature** feature) {
+    wxASSERT(layer);
+    wxASSERT(feature);
+    *feature = nullptr;
+
+    // the feature may have been deleted since it was selected
+    OGRFeature* myFeature = layer->GetFeatureByOID(oid);
+    if (myFeature == nullptr) {
+        wxLogError(_("Feature %ld not found"), oid);
+        return nullptr;
+    }
+
+    OGRGeometry* myGeom = myFeature->GetGeometryRef();
+    if (myGeom == nullptr || wkbFlatten(myGeom->getGeometryType()) != wkbLineString) {
+        wxLogError(_("Feature %ld is not a line"), oid);
+        OGRFeature::DestroyFeature(myFeature);
+        return nullptr;
+    }
+
+    *feature = myFeature;
+    return myGeom->toLineString();
+}
+
 wxArrayLong tmEditManager::_GetErrorLines(wxArrayLong linetocheck) {
     wxArrayLong myResults;
     wxASSERT(myResults.GetCount() == 0);
@@ -1917,16 +1959,15 @@ wxArrayLong tmEditManager::_GetErrorLines(wxArrayLong linetocheck) {
     }
 
     for (long i = 0; i < linetocheck.GetCount(); i++) {
-        OGRFeature* myFeature = mySelLayer->GetFeatureByOID(linetocheck.Item(i));
-        if (myFeature == nullptr) {
+        OGRFeature* myFeature = nullptr;
+        OGRLineString* myOGRSelLine = _GetLineFeature(mySelLayer, linetocheck.Item(i), &myFeature);
+        if (myOGRSelLine == nullptr) {
             wxLogError(_("Unable to get feature : %ld! Checking intersected lines failed"), linetocheck.Item(i));
             continue;
         }
-        OGRLineString* myOGRSelLine = (OGRLineString*)myFeature->GetGeometryRef();
-        wxASSERT(myOGRSelLine);
 
-        // line error, only one vertex!
-        if (myOGRSelLine->getNumPoints() == 1) {
+        // line error, only one vertex (or none)!
+        if (myOGRSelLine->getNumPoints() <= 1) {
             myResults.Add(linetocheck.Item(i));
             OGRFeature::DestroyFeature(myFeature);
             continue;
@@ -1945,6 +1986,7 @@ wxArrayLong tmEditManager::_GetErrorLines(wxArrayLong linetocheck) {
 
         OGRFeature::DestroyFeature(myFeature);
     }
+    wxDELETE(mySelLayer);
     return myResults;
 }
 
@@ -1968,9 +2010,17 @@ bool tmEditManager::EditVertexPosition() {
     // getting geometry info
     long lSelectedOID = m_SelectedData->GetSelectedUnique();
     OGRFeature* myFeature = mySelLayer->GetFeatureByOID(lSelectedOID);
-    if (!myFeature) return false;
+    if (!myFeature) {
+        wxDELETE(mySelLayer);
+        return false;
+    }
     OGRGeometry* myGeom = myFeature->GetGeometryRef();
-    wxASSERT(myGeom);
+    if (myGeom == nullptr) {
+        wxLogError(_("Feature %ld has no geometry"), lSelectedOID);
+        OGRFeature::DestroyFeature(myFeature);
+        wxDELETE(mySelLayer);
+        return false;
+    }
     OGRwkbGeometryType myType = wkbFlatten(myGeom->getGeometryType());
 
     // preparing dialog and dialog data
@@ -2050,17 +2100,27 @@ bool tmEditManager::MergeSelectedLines() {
     wxASSERT(mySelectedIDs);
 
     // merge lines
-    tmGISDataVector* myLayer = (tmGISDataVector*)tmGISData::LoadLayer(m_TocCtrl->GetEditLayer());
-    wxASSERT(myLayer);
+    std::unique_ptr<tmGISData> myLayerData(tmGISData::LoadLayer(m_TocCtrl->GetEditLayer()));
+    auto* myLayer = dynamic_cast<tmGISDataVector*>(myLayerData.get());
+    if (myLayer == nullptr) {
+        wxLogError(_("Unable to load the layer in edition"));
+        return false;
+    }
     OGRGeometry* myMergeGeom = nullptr;
     OGRMultiLineString* mySelGeom = (OGRMultiLineString*)myLayer->GetGeometryColByOID(mySelectedIDs);
+    if (mySelGeom == nullptr) {
+        wxLogError(_("Unable to get the selected lines"));
+        return false;
+    }
     bool bMergeSuccess = myLayer->LinesMerge(mySelGeom, &myMergeGeom);
 
     OGRGeometryFactory::destroyGeometry(mySelGeom);
-    if (!bMergeSuccess) {
+    if (!bMergeSuccess || myMergeGeom == nullptr) {
+        OGRGeometryFactory::destroyGeometry(myMergeGeom);
         wxMessageBox(_("Selected lines are not adjacent"), _("Merge failed"), wxOK | wxICON_ERROR);
         return false;
     }
+    OGRGeometryUniquePtr myMergeGeomOwner(myMergeGeom);  // released on every return
 
     // don't search attribution for frame.
     long myKeptOid = wxNOT_FOUND;
@@ -2122,9 +2182,7 @@ bool tmEditManager::MergeSelectedLines() {
     m_ParentEvt->GetEventHandler()->QueueEvent(evt.Clone());
 
     // update geometry
-    wxASSERT(myMergeGeom);
     myLayer->UpdateGeometry(myMergeGeom, myKeptOid);
-    OGRGeometryFactory::destroyGeometry(myMergeGeom);
 
     // update display
     wxCommandEvent evt2(tmEVT_LM_UPDATE, wxID_ANY);
@@ -2168,18 +2226,27 @@ void tmEditManager::OnEditSharedDown(wxCommandEvent& event) {
 
     // search end nodes
     wxArrayLong* mySelIds = m_SelectedData->GetSelectedValues();
-    tmGISDataVector* mySelLayer = (tmGISDataVector*)tmGISData::LoadLayer(m_TocCtrl->GetEditLayer());
-    if (mySelLayer == nullptr) {
+    std::unique_ptr<tmGISData> myLayerData(tmGISData::LoadLayer(m_TocCtrl->GetEditLayer()));
+    auto* mySelLayer = dynamic_cast<tmGISDataVector*>(myLayerData.get());
+    if (mySelLayer == nullptr || mySelIds == nullptr) {
+        OGRGeometryFactory::destroyGeometry(myRect);
         return;
     }
 
     for (unsigned int i = 0; i < mySelIds->GetCount(); i++) {
-        OGRFeature* myFeature = mySelLayer->GetFeatureByOID(mySelIds->Item(i));
-        wxASSERT(myFeature);
-        OGRLineString* myLine = (OGRLineString*)myFeature->GetGeometryRef();
-        wxASSERT(myLine);
+        OGRFeature* myFeature = nullptr;
+        OGRLineString* myLine = _GetLineFeature(mySelLayer, mySelIds->Item(i), &myFeature);
+        if (myLine == nullptr) {
+            continue;
+        }
         OGRPoint myNode;
         int myTotalPoints = myLine->getNumPoints();
+        if (myTotalPoints < 2) {
+            // a node needs a previous vertex (see tmSharedNodeEdit)
+            wxLogError(_("Line %ld has less than two vertices"), mySelIds->Item(i));
+            OGRFeature::DestroyFeature(myFeature);
+            continue;
+        }
         myLine->getPoint(0, &myNode);
         int myNodeID = wxNOT_FOUND;
         int myNodePreviousID = wxNOT_FOUND;
@@ -2233,7 +2300,8 @@ void tmEditManager::OnEditSharedUp(wxCommandEvent& event) {
         return;
     }
 
-    tmGISDataVector* mySelLayer = (tmGISDataVector*)tmGISData::LoadLayer(m_TocCtrl->GetEditLayer());
+    std::unique_ptr<tmGISData> myLayerData(tmGISData::LoadLayer(m_TocCtrl->GetEditLayer()));
+    auto* mySelLayer = dynamic_cast<tmGISDataVector*>(myLayerData.get());
     if (mySelLayer == nullptr) {
         m_SharedNodes.Clear();
         wxDELETE(myTempPt);
@@ -2250,12 +2318,21 @@ void tmEditManager::OnEditSharedUp(wxCommandEvent& event) {
 
     wxRealPoint myNewCoord = m_Scale->PixelToReal(*myTempPt);
     for (unsigned int i = 0; i < m_SharedNodes.GetCount(); i++) {
-        OGRFeature* myFeature = mySelLayer->GetFeatureByOID(m_SharedNodes.Item(i).GetLineID());
-        wxASSERT(myFeature);
-        OGRLineString* myLine = (OGRLineString*)myFeature->GetGeometryRef();
-        wxASSERT(myLine);
+        OGRFeature* myFeature = nullptr;
+        OGRLineString* myLine = _GetLineFeature(mySelLayer, m_SharedNodes.Item(i).GetLineID(), &myFeature);
+        if (myLine == nullptr) {
+            continue;
+        }
 
-        myLine->setPoint(m_SharedNodes.Item(i).GetVertexID(), myNewCoord.x, myNewCoord.y, 0);
+        // the line may have changed since the node was found
+        int myVertexID = m_SharedNodes.Item(i).GetVertexID();
+        if (myVertexID < 0 || myVertexID >= myLine->getNumPoints()) {
+            wxLogError(_("Vertex %d not found in line %ld"), myVertexID, m_SharedNodes.Item(i).GetLineID());
+            OGRFeature::DestroyFeature(myFeature);
+            continue;
+        }
+
+        myLine->setPoint(myVertexID, myNewCoord.x, myNewCoord.y, 0);
         mySelLayer->UpdateGeometry(myLine, m_SharedNodes.Item(i).GetLineID());
         OGRFeature::DestroyFeature(myFeature);
     }
@@ -2304,15 +2381,12 @@ bool tmEditManager::FlipLine() {
     wxBusyCursor myBusyCursor;
 
     for (unsigned int f = 0; f < mySelected->GetCount(); f++) {
-        OGRFeature* myFeature = mySelLayer->GetFeatureByOID(mySelected->Item(f));
-        wxASSERT(myFeature);
-        if (myFeature == nullptr) {
+        // don't delete myOGRSelLine, it belongs to myFeature.
+        OGRFeature* myFeature = nullptr;
+        OGRLineString* myOGRSelLine = _GetLineFeature(mySelLayer, mySelected->Item(f), &myFeature);
+        if (myOGRSelLine == nullptr) {
             continue;
         }
-
-        // don't delete, internally geometry.
-        OGRLineString* myOGRSelLine = (OGRLineString*)myFeature->GetGeometryRef();
-        wxASSERT(myOGRSelLine);
 
 #ifdef GDAL_COMPUTE_VERSION /* only available in GDAL 1.10 or later */
         myOGRSelLine->reversePoints();

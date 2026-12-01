@@ -20,8 +20,25 @@
 
 #include "../database/database_tm.h"
 #include "../database/databaseresult.h"
+#include "tmgisdatavectorshp.h"
+#include "tmlayerproperties.h"
 
 IMPLEMENT_DYNAMIC_CLASS(tmSymbolDLG, wxDialog)
+
+tmGISDataVectorSHP* tmSymbolDLG::LoadShapefile(tmLayerProperties* properties) {
+    if (properties == nullptr) {
+        return nullptr;
+    }
+    tmGISData* myData = tmGISData::LoadLayer(properties);
+    auto* myShp = dynamic_cast<tmGISDataVectorSHP*>(myData);
+    if (myShp == nullptr) {
+        wxLogError(_("Unable to open '%s', the file may have been moved or deleted"),
+                   properties->GetName().GetFullPath());
+        delete myData;
+        return nullptr;
+    }
+    return myShp;
+}
 
 tmSymbolDLG::tmSymbolDLG() {
     _Init();

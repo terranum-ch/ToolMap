@@ -22,7 +22,14 @@ tmLabelDLG::tmLabelDLG(wxWindow* parent, tmLayerProperties* properties, const wx
                        const wxString& title, const wxSize& size, long style)
     : wxDialog(parent, id, title, pos, size, style) {
     m_LayerProperties = properties;
-    m_GisData = (tmGISDataVectorSHP*)tmGISData::LoadLayer(m_LayerProperties);
+    // project layers and shapefiles can both be labelled; the file may be missing
+    tmGISData* myData = tmGISData::LoadLayer(m_LayerProperties);
+    m_GisData = dynamic_cast<tmGISDataVector*>(myData);
+    if (m_GisData == nullptr) {
+        wxLogError(_("Unable to open '%s', the file may have been moved or deleted"),
+                   m_LayerProperties->GetName().GetFullPath());
+        delete myData;
+    }
 
     _CreateControls();
 
@@ -37,6 +44,7 @@ tmLabelDLG::~tmLabelDLG() {
     m_AddFieldBtn->Disconnect(wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler(tmLabelDLG::OnAddField), NULL, this);
     m_AddTextBtn->Disconnect(wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler(tmLabelDLG::OnAddText), NULL, this);
     m_ClearBtn->Disconnect(wxEVT_COMMAND_BUTTON_CLICKED, wxCommandEventHandler(tmLabelDLG::OnClear), NULL, this);
+    wxDELETE(m_GisData);
 }
 
 bool tmLabelDLG::TransferDataToWindow() {
@@ -127,8 +135,9 @@ void tmLabelDLG::_CreateControls() {
     fgSizer6->Add(m_staticText16, myFlag);
 
     wxArrayString myFieldsName;
-    wxASSERT(m_GisData);
-    m_GisData->GetFieldsName(myFieldsName);
+    if (m_GisData != nullptr) {
+        m_GisData->GetFieldsName(myFieldsName);
+    }
 
     m_FieldCtrl = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxSize(200, -1), myFieldsName, 0);
     m_FieldCtrl->SetSelection(0);

@@ -24,6 +24,8 @@
 
 #include <wx/regex.h>
 
+#include <memory>
+
 #include "tmdrawer.h"                 // for drawing into bitmaps
 #include "tocctrl.h"                  // class TOC ctrl
 #include "../database/database_tm.h"  // class database
@@ -92,6 +94,10 @@ class tmLayerManager : public wxEvtHandler {
 
     // function called when view is updated
     void _ZoomChanged();
+
+    // envelope of a feature of the selected layer, false (and logged) if the
+    // layer can't be loaded or the feature doesn't exist anymore
+    bool _GetSelectedFeatureEnvelope(long oid, OGREnvelope& envelope);
 
     bool _ReplaceLayer(const wxFileName& filename, const wxString& originalname);
 

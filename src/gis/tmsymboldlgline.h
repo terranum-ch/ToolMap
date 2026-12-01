@@ -150,7 +150,7 @@ class tmSymbolDLGLineRule : public tmSymbolDLG {
     tmSymbolRuleArray m_Rules;
     tmLayerProperties* m_LayerProperties;
 
-    tmGISDataVectorSHP* m_GISData;
+    tmGISDataVectorSHP* m_GISData = nullptr;
     wxString m_SelectedField;
     tmSymbolDataLineUnique m_LineUniqueStyle;
 

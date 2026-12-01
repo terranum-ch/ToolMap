@@ -155,7 +155,7 @@ class tmSymbolDLGPolyRule : public tmSymbolDLG {
 
     tmSymbolRuleArray m_Rules;
     tmLayerProperties* m_LayerProperties;
-    tmGISDataVectorSHP* m_GISData;
+    tmGISDataVectorSHP* m_GISData = nullptr;
 
     wxString m_SelectedField;
     tmSymbolDataPolygonUnique m_PolyUniqueStyle;

@@ -26,6 +26,8 @@
 #include <wx/list.h>  // for iterating lists
 #include <wx/notifmsg.h>
 
+#include <memory>
+
 #include "../core/bezierethz.h"
 #include "../core/tmsnappingmemory.h"      // for snapping
 #include "../gis/tmattributiondataline.h"  // for getting attribution (merging lines)
@@ -183,6 +185,11 @@ class tmEditManager : public wxEvtHandler {
     bool _LoadSnappingStatus();
 
     wxArrayLong _GetErrorLines(wxArrayLong linetocheck);
+
+    // Loads a line feature. Returns its line (owned by *feature, which the caller
+    // must destroy), or nullptr if the feature doesn't exist or isn't a line (in
+    // that case nothing has to be destroyed).
+    OGRLineString* _GetLineFeature(tmGISDataVector* layer, long oid, OGRFeature** feature);
 
     void _ProcessChaikin();
 

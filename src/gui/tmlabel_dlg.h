@@ -26,7 +26,7 @@
 
 class tmLayerProperties;
 
-class tmGISDataVectorSHP;
+class tmGISDataVector;
 
 class tmLabelDLG : public wxDialog {
   private:
@@ -39,7 +39,7 @@ class tmLabelDLG : public wxDialog {
     wxRichTextCtrl* m_PreviewCtrl;
 
     tmLayerProperties* m_LayerProperties;
-    tmGISDataVectorSHP* m_GisData;
+    tmGISDataVector* m_GisData = nullptr;
 
     wxString m_LabelDefinition;
 
