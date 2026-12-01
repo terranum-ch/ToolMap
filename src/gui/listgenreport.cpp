@@ -93,13 +93,16 @@ int ListGenReport::ImportParsedFileToListCtrl(const wxString& filename, const in
     if (m_ImportParser->OpenParseFile()) {
         wxLogDebug(_T("Opening OK, parser is : %s"), m_ImportParser->GetParserType().c_str());
 
-        // loop for parsing all line
-        iLineCount = m_ImportParser->GetLineCount();
-        for (int i = 0; i < iLineCount; i++) {
+        // loop for parsing all line, count only the lines really added
+        // (callers use the returned value to find the new rows)
+        int iNbLines = m_ImportParser->GetLineCount();
+        for (int i = 0; i < iNbLines; i++) {
             m_ImportParser->ParseNextLine(myArrValues);
 
-            // add values to the list
-            EditDataToList(myArrValues);
+            // add values to the list (empty lines are ignored)
+            if (EditDataToList(myArrValues)) {
+                iLineCount++;
+            }
 
             // clear the array
             myArrValues.Clear();
@@ -880,10 +883,20 @@ int ListGenReportWithDialog::ImportParsedFileToListCtrl(const wxString& filename
         return -1;
     }
 
-    // loop for parsing all line
-    iLineCount = m_ImportParser->GetLineCount();
-    for (int i = 0; i < iLineCount; i++) {
-        m_ImportParser->ParseNextLine(myArrValues);
+    // loop for parsing all line, count only the lines really added
+    int iNbLines = m_ImportParser->GetLineCount();
+    for (int i = 0; i < iNbLines; i++) {
+        // skip lines without enough values (e.g. empty lines or missing
+        // separator), AddingValueToArray() expects one value per column.
+        if (m_ImportParser->ParseNextLine(myArrValues) < GetColumnCount()) {
+            if (!myArrValues.IsEmpty()) {
+                wxLogWarning(_("Line %d of %s ignored: %d value(s) found, %d expected"), i + 1, filename,
+                             (int)myArrValues.GetCount(), GetColumnCount());
+            }
+            myArrValues.Clear();
+            continue;
+        }
+        iLineCount++;
 
         // add values to the array
         AddingValueToArray(myArrValues);

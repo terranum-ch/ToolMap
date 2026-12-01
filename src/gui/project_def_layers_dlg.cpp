@@ -144,6 +144,11 @@ void ProjectDefLayersObjectList::AfterEditing(bool bRealyEdited) {
 }
 
 void ProjectDefLayersObjectList::AddingValueToArray(wxArrayString& myImportedValues) {
+    wxASSERT(myImportedValues.GetCount() >= 2);
+    if (myImportedValues.GetCount() < 2) {
+        return;
+    }
+
     // create new Object obj in the array.
     m_ObjectObj = m_pPrjDefinition->AddObject();
 

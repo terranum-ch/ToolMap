@@ -484,9 +484,14 @@ CPLErr tmGISDataRaster::GetImageData(unsigned char **imgbuf, unsigned int *imgle
                     for (unsigned char *data = *imgbuf; data != (*imgbuf + *imglen); data += 3) {
                         unsigned short int val = *((unsigned short int *) data);
 
+                        // pixel values may be outside the palette (corrupted or partial
+                        // color table): GetColorEntry() returns nullptr in that case.
                         const GDALColorEntry *color = pal->GetColorEntry(val);
-
-                        if (pal_interp == GPI_Gray) {
+                        if (color == nullptr) {
+                            *(data + 0) = 0;
+                            *(data + 1) = 0;
+                            *(data + 2) = 0;
+                        } else if (pal_interp == GPI_Gray) {
                             *(data + 0) = color->c1;
                             *(data + 1) = color->c1;
                             *(data + 2) = color->c1;

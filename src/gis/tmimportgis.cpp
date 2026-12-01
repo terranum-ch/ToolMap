@@ -83,13 +83,14 @@ bool tmImportGIS::Import(DataBaseTM* database, PrjDefMemManage* prj, wxProgressD
         }
 
         if (ShouldSkipObjectKind(fileValues)) {
+            OGRFeature::DestroyFeature(myFeature);
             continue;
         }
 
         OGRGeometry* myGeom = myFeature->GetGeometryRef();
         if (myGeom == nullptr) {
+            wxLogWarning(_("Empty geometry in feature %ld"), (long)myFeature->GetFID());
             OGRFeature::DestroyFeature(myFeature);
-            wxLogWarning(_("Empty geometry in feature %ld"), myFeature->GetFID());
             continue;
         }
         wxASSERT(myGeom);
@@ -124,10 +125,12 @@ bool tmImportGIS::Import(DataBaseTM* database, PrjDefMemManage* prj, wxProgressD
 
         if (m_ImportTarget != TOC_NAME_FRAME && prj != nullptr) {
             if (!SetObjectKind(database, prj, fileValues, oids)) {
+                OGRFeature::DestroyFeature(myFeature);
                 break;
             }
 
             if (!SetAttributes(database, prj, fileValues, oids)) {
+                OGRFeature::DestroyFeature(myFeature);
                 break;
             }
         }

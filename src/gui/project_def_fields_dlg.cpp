@@ -128,6 +128,11 @@ void ProjectDefFieldList::BeforeDeleting() {
 }
 
 void ProjectDefFieldList::AddingValueToArray(wxArrayString& myImportedValues) {
+    wxASSERT(myImportedValues.GetCount() >= 2);
+    if (myImportedValues.GetCount() < 2) {
+        return;
+    }
+
     // create new Coded value obj in the array.
     m_CodedValueObj = m_pPrjDefinition->AddCodedValue();
 
