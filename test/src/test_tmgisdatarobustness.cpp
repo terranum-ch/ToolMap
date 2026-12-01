@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "../../src/core/textparser.h"
+#include "../../src/core/tmsnappingmemory.h"
 #include "../../src/gis/tmgisdatarastertiff.h"
 #include "../../src/gis/tmgisdatavectorshp.h"
 #include "gtest/gtest.h"
@@ -232,6 +233,35 @@ TEST_F(TestGISDataRobustness, GetNextGeometryDoesNotStopOnNullShapes) {
     }
     EXPECT_EQ(nbGeometries, 2);
     EXPECT_EQ(oid, wxNOT_FOUND);
+}
+
+TEST_F(TestGISDataRobustness, SearchFunctionsHandleNullShapes) {
+    tmGISDataVectorSHPMemory shp;
+    ASSERT_TRUE(shp.CreateFile(wxFileName("robustness_search"), 0));
+    OGRLayer* layer = shp.GetLayerRef();
+
+    AddFeature(layer, FromWkt("LINESTRING (0 0,1 1)"));
+    AddFeature(layer, nullptr);
+    AddFeature(layer, FromWkt("LINESTRING (10 10,11 11)"));
+
+    // run twice: features (and their geometries) must stay intact between searches
+    for (int pass = 0; pass < 2; pass++) {
+        wxArrayLong* found = shp.SearchData(tmRealRect(-1, -1, 2, 2), 0);
+        ASSERT_NE(found, nullptr);
+        EXPECT_EQ(found->GetCount(), 1u) << "pass " << pass;
+        delete found;
+
+        wxArrayLong* all = shp.GetAllData();
+        ASSERT_NE(all, nullptr);
+        EXPECT_EQ(all->GetCount(), 3u) << "pass " << pass;
+        delete all;
+
+        wxArrayRealPoints snapped;
+        EXPECT_TRUE(shp.GetSnapCoord(wxRealPoint(10, 10), 0.5, snapped, tmSNAPPING_VERTEX)) << "pass " << pass;
+        ASSERT_EQ(snapped.GetCount(), 1u);
+        EXPECT_DOUBLE_EQ(snapped.Item(0).x, 10);
+        EXPECT_DOUBLE_EQ(snapped.Item(0).y, 10);
+    }
 }
 
 TEST_F(TestGISDataRobustness, PaletteRasterWithValuesOutsideColorTable) {

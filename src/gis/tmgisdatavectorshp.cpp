@@ -768,12 +768,12 @@ wxArrayLong* tmGISDataVectorSHP::SearchData(const tmRealRect& rect, int type) {
     // searching all features
     wxArrayLong* myArray = new wxArrayLong();
     while ((poFeature = m_Layer->GetNextFeature()) != nullptr) {
+        // the geometry belongs to the feature, destroy only the feature
         poGeometry = poFeature->GetGeometryRef();
-        if (poGeometry) {
-            if (poGeometry->Intersects(poRectGeom)) myArray->Add(poFeature->GetFID());
-
-            OGRGeometryFactory::destroyGeometry(poGeometry);
+        if (poGeometry && poGeometry->Intersects(poRectGeom)) {
+            myArray->Add(poFeature->GetFID());
         }
+        OGRFeature::DestroyFeature(poFeature);
     }
     OGRGeometryFactory::destroyGeometry(poRectGeom);
 
@@ -794,6 +794,7 @@ wxArrayLong* tmGISDataVectorSHP::GetAllData() {
     wxArrayLong* myArray = new wxArrayLong();
     while ((poFeature = m_Layer->GetNextFeature()) != nullptr) {
         myArray->Add(poFeature->GetFID());
+        OGRFeature::DestroyFeature(poFeature);
     }
 
     return myArray;
@@ -1197,8 +1198,8 @@ bool tmGISDataVectorSHP::GetSnapCoord(const wxRealPoint& clickpt, double buffers
                     GetBeginEndInterseciton(poGeometry, myBufferClick, snapppts);
                 }
             }
-            OGRFeature::DestroyFeature(poFeature);
         }
+        OGRFeature::DestroyFeature(poFeature);
     }
     OGRGeometryFactory::destroyGeometry(myBufferClick);
 
