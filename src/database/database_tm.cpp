@@ -2129,10 +2129,7 @@ void DataBaseTM::PrepareTOCStatusUpdate(wxString& sentence, tmLayerProperties* i
     // converting path to windows path
     // do nothing if not a windows path.
     DataBaseTM::ConvertPath(myPath);
-    wxString myLabelDef = item->GetLabelDefinition();
-    myLabelDef.Replace(_T("\\"), _T("\\\\"));
-    myLabelDef.Replace(_T("'"), _T("\\'"));
-    myLabelDef.Replace(_T("\""), _T("\\\""));
+    wxString myLabelDef = DataBaseEscapeString(item->GetLabelDefinition());
 
     sentence.Append(
         wxString::Format(_T("UPDATE ") + TABLE_NAME_TOC +
@@ -2248,12 +2245,12 @@ bool DataBaseTM::EditQueries(int target, const wxString& name, const wxString& d
     wxString sAddStatement = wxString::Format(_T("INSERT INTO ") + TABLE_NAME_QUERIES +
                                                   _T(" (QUERIES_TARGET, QUERIES_NAME, QUERIES_CODE)")
                                                   _T(" VALUES (%d,\"%s\", \"%s\")"),
-                                              target, name.c_str(), myConvertedDescription.c_str());
+                                              target, DataBaseEscapeString(name), myConvertedDescription.c_str());
     wxString sUpdStatement = wxString::Format(_T("UPDATE ") + TABLE_NAME_QUERIES +
                                                   _T(" SET QUERIES_NAME=\"%s\", ")
                                                   _T(" QUERIES_CODE=\"%s\", QUERIES_TARGET=%d ")
                                                   _T(" WHERE QUERIES_ID=%ld"),
-                                              name.c_str(), myConvertedDescription.c_str(), target, qid);
+                                              DataBaseEscapeString(name), myConvertedDescription.c_str(), target, qid);
     wxString sStatement = wxEmptyString;
     if (qid == -1)  // adding query
     {

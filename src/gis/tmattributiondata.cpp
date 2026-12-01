@@ -252,7 +252,8 @@ bool tmAttributionData::SetAttributesAdvanced(long objid, PrjMemLayersArray* lay
             }
 
             // normal case
-            sAdd.Append(wxString::Format(_T("\"%s\","), values.Item(v)));
+            // values come from the user or from imported files (shp, csv)
+            sAdd.Append(wxString::Format(_T("\"%s\","), DataBase::DataBaseEscapeString(values.Item(v))));
             bOnlyNullValues = false;
         }
         sAdd.RemoveLast();

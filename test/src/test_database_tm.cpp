@@ -87,3 +87,31 @@ TEST_F(TestDatabaseTM, ConvertPath) {
     EXPECT_FALSE(DataBaseTM::ConvertPath(myUnixPath));
 #endif
 }
+
+// query names and code are free text typed by the user
+TEST_F(TestDatabaseTM, EditQueriesWithSpecialCharacters) {
+    ASSERT_TRUE(m_db->DataBaseOpen(g_TestPathPRJ, g_TestPrj_Edit));
+
+    const wxString myName = _T("O'Brien \"test\" C:\\data\\");
+    const wxString myCode = _T("SELECT OBJECT_ID FROM generic_lines WHERE OBJECT_ID > 0 -- it's \"quoted\" \\");
+    ASSERT_TRUE(m_db->EditQueries(0, myName, myCode));
+    long myQid = m_db->DataBaseGetLastInsertedID();
+    ASSERT_NE(myQid, wxNOT_FOUND);
+
+    int myTarget = -1;
+    wxString myReadName;
+    wxString myReadCode;
+    EXPECT_TRUE(m_db->GetQueriesById(myQid, myTarget, myReadName, myReadCode));
+    EXPECT_EQ(myReadName, myName);
+    EXPECT_EQ(myReadCode, myCode);
+    EXPECT_EQ(myTarget, 0);
+
+    // update path
+    const wxString myName2 = myName + _T("'); DROP TABLE prj_settings; -- ");
+    EXPECT_TRUE(m_db->EditQueries(0, myName2, myCode, myQid));
+    EXPECT_TRUE(m_db->GetQueriesById(myQid, myTarget, myReadName, myReadCode));
+    EXPECT_EQ(myReadName, myName2);
+    EXPECT_TRUE(m_db->TableExist(_T("prj_settings")));
+
+    EXPECT_TRUE(m_db->DeleteQuery(myQid));
+}

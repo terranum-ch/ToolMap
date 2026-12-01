@@ -671,10 +671,46 @@ bool DataBase::DataBaseStringEscapeQuery(const wxString& query, wxString& result
         return false;
     }
 
-    results = query;
-    results.Replace(_T("'"), _T("\\'"));
-    results.Replace(_T("\""), _T("\\\""));
+    results = DataBaseEscapeString(query);
     return true;
+}
+
+wxString DataBase::DataBaseEscapeString(const wxString& value) {
+    // Same characters as mysql_real_escape_string(). The backslash must be
+    // escaped too: otherwise a value ending with '\' escapes the closing quote,
+    // and the rest of the statement (multi-statements are enabled) is injectable.
+    wxString myEscaped;
+    myEscaped.reserve(value.length() + 8);
+    for (wxString::const_iterator it = value.begin(); it != value.end(); ++it) {
+        const wxUniChar c = *it;
+        switch (c.GetValue()) {
+            case '\\':
+                myEscaped << _T("\\\\");
+                break;
+            case '\'':
+                myEscaped << _T("\\'");
+                break;
+            case '"':
+                myEscaped << _T("\\\"");
+                break;
+            case '\0':
+                myEscaped << _T("\\0");
+                break;
+            case '\n':
+                myEscaped << _T("\\n");
+                break;
+            case '\r':
+                myEscaped << _T("\\r");
+                break;
+            case 0x1A:  // Ctrl-Z, end of file on Windows
+                myEscaped << _T("\\Z");
+                break;
+            default:
+                myEscaped << c;
+                break;
+        }
+    }
+    return myEscaped;
 }
 
 bool DataBase::DBIsDataBaseReady() {

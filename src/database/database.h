@@ -124,6 +124,10 @@ class DataBase {
     // query transformations
     static bool DataBaseStringEscapeQuery(const wxString& query, wxString& results);
 
+    // Escapes a value to be put between quotes ('...' or "...") in a statement.
+    // Use it for every text value that comes from users or files.
+    static wxString DataBaseEscapeString(const wxString& value);
+
     // results operations
     bool DataBaseHasResults();
 

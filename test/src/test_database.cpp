@@ -301,3 +301,55 @@ TEST_F(TestDatabase, EscapeString) {
     wxLogDebug(_T("before : %s - after : %s"), myBefore.c_str(), myAfter.c_str());
     EXPECT_EQ(myAfter, _T("SELECT coucou\\'toi"));
 }
+
+// Values that broke (or injected into) statements with the previous escaping
+static const wxString g_NastyValues[] = {
+    _T("trailing backslash\\"),
+    _T("12\" pipe"),
+    _T("it's"),
+    _T("C:\\temp\\new"),
+    _T("\\\"); DROP TABLE prj_settings; -- "),
+    _T("'); DROP TABLE prj_settings; -- "),
+    _T("line1\nline2\r\nline3"),
+    _T("ctrl-z \x1A end"),
+    wxString::FromUTF8("\xC3\xA9t\xC3\xA9 \xE2\x82\xAC"),  // "été €"
+};
+
+TEST_F(TestDatabase, EscapeStringCharacters) {
+    EXPECT_EQ(DataBase::DataBaseEscapeString(wxEmptyString), wxEmptyString);
+    EXPECT_EQ(DataBase::DataBaseEscapeString(_T("abc")), _T("abc"));
+    EXPECT_EQ(DataBase::DataBaseEscapeString(_T("a\\")), _T("a\\\\"));
+    EXPECT_EQ(DataBase::DataBaseEscapeString(_T("a'b\"c")), wxString(_T("a\\'b\\\"c")));
+    EXPECT_EQ(DataBase::DataBaseEscapeString(_T("a\nb\rc")), wxString(_T("a\\nb\\rc")));
+    EXPECT_EQ(DataBase::DataBaseEscapeString(wxString(_T("a\0b"), 3)), wxString(_T("a\\0b")));
+    EXPECT_EQ(DataBase::DataBaseEscapeString(_T("a\x1A")), wxString(_T("a\\Z")));
+
+    wxString myResult;
+    EXPECT_TRUE(DataBase::DataBaseStringEscapeQuery(_T("x\\"), myResult));
+    EXPECT_EQ(myResult, _T("x\\\\"));
+}
+
+// The server must read back exactly the original value, in both quote styles,
+// and nothing after the value may be executed.
+TEST_F(TestDatabase, EscapeStringRoundTrip) {
+    ASSERT_TRUE(m_db->DataBaseOpen(g_TestPathPRJ, g_TestPrj_CombioulaCorrect));
+
+    for (const wxString& myValue : g_NastyValues) {
+        const wxString myEscaped = DataBase::DataBaseEscapeString(myValue);
+        for (const wxString& myQuote : {wxString(_T("\"")), wxString(_T("'"))}) {
+            ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT ") + myQuote + myEscaped + myQuote + _T(";")))
+                << myValue;
+            wxString myReadBack;
+            EXPECT_TRUE(m_db->DataBaseGetNextResult(myReadBack)) << myValue;
+            m_db->DataBaseClearResults();
+            EXPECT_EQ(myReadBack, myValue) << "quote " << myQuote;
+        }
+    }
+
+    // the injection attempts above didn't drop anything
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT COUNT(*) FROM prj_settings;")));
+    long myCount = 0;
+    EXPECT_TRUE(m_db->DataBaseGetNextResult(myCount));
+    m_db->DataBaseClearResults();
+    EXPECT_EQ(myCount, 1);
+}
