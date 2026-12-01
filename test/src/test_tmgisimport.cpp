@@ -18,6 +18,8 @@
 
 #include "test_param.h"
 #include "../../src/gis/tmgisdatavector.h"
+#include "gdal_priv.h"
+#include "ogrsf_frmts.h"
 #include "../../src/gis/tmimportcsv.h"
 #include "../../src/gis/tmimportgis.h"
 #include "database_environnement.h"
@@ -61,6 +63,46 @@ TEST_F(TestGISImport, ImportInto) {
     EXPECT_FALSE(myImport.Import(m_db, nullptr, nullptr));
     myImport.SetTarget(TOC_NAME_LINES);
     EXPECT_TRUE(myImport.Import(m_db, nullptr, nullptr));
+}
+
+// a shapefile containing "null shape" records (features without geometry)
+TEST_F(TestGISImport, ImportShapefileWithNullShapes) {
+    wxFileName myFileName(g_TestPathEXPORT, _T("import_null_shapes.shp"));
+    const wxCharBuffer myPath = myFileName.GetFullPath().mb_str(wxConvUTF8);
+    GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("ESRI Shapefile");
+    ASSERT_NE(myDriver, nullptr);
+    if (myFileName.Exists()) {
+        myDriver->Delete(myPath);
+    }
+
+    GDALDataset* myDataset = myDriver->Create(myPath, 0, 0, 0, GDT_Unknown, nullptr);
+    ASSERT_NE(myDataset, nullptr);
+    OGRLayer* myLayer = myDataset->CreateLayer("import_null_shapes", nullptr, wkbLineString, nullptr);
+    ASSERT_NE(myLayer, nullptr);
+    OGRFieldDefn myField("ID", OFTInteger);
+    ASSERT_EQ(myLayer->CreateField(&myField), OGRERR_NONE);
+
+    const char* myWkts[] = {"LINESTRING (0 0,10 10)", nullptr, "LINESTRING (10 10,20 0)", nullptr};
+    for (int i = 0; i < 4; i++) {
+        OGRFeature* myFeature = OGRFeature::CreateFeature(myLayer->GetLayerDefn());
+        myFeature->SetField("ID", i);
+        if (myWkts[i] != nullptr) {
+            OGRGeometry* myGeom = nullptr;
+            ASSERT_EQ(OGRGeometryFactory::createFromWkt(myWkts[i], nullptr, &myGeom), OGRERR_NONE);
+            myFeature->SetGeometryDirectly(myGeom);
+        }
+        ASSERT_EQ(myLayer->CreateFeature(myFeature), OGRERR_NONE);
+        OGRFeature::DestroyFeature(myFeature);
+    }
+    GDALClose(myDataset);
+
+    tmImportGIS myImport;
+    ASSERT_TRUE(myImport.Open(myFileName));
+    EXPECT_EQ(myImport.GetFeatureCount(), 4);
+    myImport.SetTarget(TOC_NAME_LINES);
+    EXPECT_TRUE(myImport.Import(m_db, nullptr, nullptr));
+
+    myDriver->Delete(myPath);
 }
 
 // importing CSV

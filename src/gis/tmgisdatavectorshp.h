@@ -43,6 +43,9 @@ class tmGISDataVectorSHP : public tmGISDataVector {
     int m_MultiFeaturesIterator;
     int m_MultiFeaturesOid;
 
+    // destroys m_Feature (if any) and resets the polygon ring count
+    void _ReleaseFeature();
+
   public:
     tmGISDataVectorSHP();
 

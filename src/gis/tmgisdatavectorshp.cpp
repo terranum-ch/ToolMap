@@ -35,6 +35,8 @@ tmGISDataVectorSHP::tmGISDataVectorSHP() {
 }
 
 tmGISDataVectorSHP::~tmGISDataVectorSHP() {
+    _ReleaseFeature();
+
     // safe destroy the datasource if needed
     if (m_Datasource) {
         GDALClose(m_Datasource);
@@ -76,13 +78,12 @@ bool tmGISDataVectorSHP::Open(const wxString& filename, bool bReadWrite) {
 }
 
 bool tmGISDataVectorSHP::Close() {
+    _ReleaseFeature();
     if (m_Datasource) {
         GDALClose(m_Datasource);
     }
     m_Datasource = nullptr;
     m_Layer = nullptr;
-    m_Feature = nullptr;
-    m_polyTotalRings = 0;
     return true;
 }
 
@@ -212,23 +213,41 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataLine(int& nbvertex, long& oid, bool&
     }
 
     oid = poFeature->GetFID();
+    nbvertex = 0;
 
+    // The geometry belongs to the feature: only the feature may be destroyed.
+    // Returning nullptr with isOver == false means "skip this feature".
     OGRGeometry* geom = poFeature->GetGeometryRef();
+    if (geom == nullptr) {
+        // Shapefiles may contain features without geometry (null shapes).
+        m_MultiFeaturesIterator = 0;
+        OGRFeature::DestroyFeature(poFeature);
+        return nullptr;
+    }
+
     OGRLineString* pline;
 
     if (wkbFlatten(geom->getGeometryType()) == wkbMultiLineString) {
         m_MultiFeaturesOid = oid;
 
         OGRMultiLineString* pmline = geom->toMultiLineString();
+        int nbLines = pmline->getNumGeometries();
         OGRGeometry* geomLine = pmline->getGeometryRef(m_MultiFeaturesIterator);
-        wxASSERT(wkbFlatten(geomLine->getGeometryType()) == wkbLineString);
 
-        pline = geomLine->toLineString();
-        if (!pline) {
-            wxLogWarning(_("Line %d is corrupted in file: '%s'!"), (int)poFeature->GetFID(),
-                         wxString(m_Layer->GetName()));
+        // move to the next part (or to the next feature after the last part)
+        if (m_MultiFeaturesIterator >= nbLines - 1) {
+            m_MultiFeaturesIterator = 0;
+        } else {
+            m_MultiFeaturesIterator++;
+        }
+
+        if (geomLine == nullptr || wkbFlatten(geomLine->getGeometryType()) != wkbLineString) {
+            wxLogWarning(_("Line %d is corrupted in file: '%s'!"), (int)oid, wxString(m_Layer->GetName()));
+            m_MultiFeaturesIterator = 0;
+            OGRFeature::DestroyFeature(poFeature);
             return nullptr;
         }
+        pline = geomLine->toLineString();
 
         // normal reading
         nbvertex = pline->getNumPoints();
@@ -236,7 +255,8 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataLine(int& nbvertex, long& oid, bool&
             if (IsLoggingEnabled()) {
                 wxLogDebug(_T("Only one vertex or less in this line ???"));
             }
-            OGRGeometryFactory::destroyGeometry(pmline);
+            nbvertex = 0;
+            OGRFeature::DestroyFeature(poFeature);
             return nullptr;
         }
 
@@ -246,30 +266,18 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataLine(int& nbvertex, long& oid, bool&
             pts[i].y = pline->getY(i);
         }
 
-        int nbLines = pmline->getNumGeometries();
-
-        if (m_MultiFeaturesIterator >= pmline->getNumGeometries() - 1) {
-            m_MultiFeaturesIterator = 0;
-        } else {
-            m_MultiFeaturesIterator++;
-        }
-
         OGRFeature::DestroyFeature(poFeature);
 
         return pts;
     }
 
     if (wkbFlatten(geom->getGeometryType()) != wkbLineString) {
-        wxLogWarning(_("Line %d is not a single line in file: '%s'!"), (int)poFeature->GetFID(),
-                     wxString(m_Layer->GetName()));
+        wxLogWarning(_("Line %d is not a single line in file: '%s'!"), (int)oid, wxString(m_Layer->GetName()));
+        OGRFeature::DestroyFeature(poFeature);
         return nullptr;
     }
 
     pline = geom->toLineString();
-    if (!pline) {
-        wxLogWarning(_("Line %d is corrupted in file: '%s'!"), (int)poFeature->GetFID(), wxString(m_Layer->GetName()));
-        return nullptr;
-    }
 
     // normal reading
     nbvertex = pline->getNumPoints();
@@ -277,7 +285,8 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataLine(int& nbvertex, long& oid, bool&
         if (IsLoggingEnabled()) {
             wxLogDebug(_T("Only one vertex or less in this line ???"));
         }
-        OGRGeometryFactory::destroyGeometry(pline);
+        nbvertex = 0;
+        OGRFeature::DestroyFeature(poFeature);
         return nullptr;
     }
 
@@ -321,22 +330,27 @@ OGRFeature* tmGISDataVectorSHP::GetFeatureByOID(long oid) {
 
 OGRGeometry* tmGISDataVectorSHP::GetNextGeometry(bool restart, long& oid) {
     wxASSERT(m_Layer);
-    OGRFeature* poFeature = m_Layer->GetNextFeature();
-    // nothing more to read
-    if (poFeature == nullptr) {
-        oid = wxNOT_FOUND;
-        return nullptr;
+    // callers stop iterating on nullptr, so skip features without geometry
+    OGRFeature* poFeature = nullptr;
+    while ((poFeature = m_Layer->GetNextFeature()) != nullptr) {
+        OGRGeometry* myGeomRef = poFeature->GetGeometryRef();
+        if (myGeomRef != nullptr) {
+            OGRGeometry* myGeom = myGeomRef->clone();
+            oid = poFeature->GetFID();
+            OGRFeature::DestroyFeature(poFeature);
+            return myGeom;
+        }
+        OGRFeature::DestroyFeature(poFeature);
     }
 
-    OGRGeometry* myGeom = poFeature->GetGeometryRef()->clone();
-    oid = poFeature->GetFID();
-    OGRFeature::DestroyFeature(poFeature);
-    return myGeom;
+    // nothing more to read
+    oid = wxNOT_FOUND;
+    return nullptr;
 }
 
 bool tmGISDataVectorSHP::SelectFeatureByOID(long oid) {
-    wxASSERT(m_Feature == nullptr);
     wxASSERT(m_Layer);
+    _ReleaseFeature();
     m_Feature = m_Layer->GetFeature(oid);
     if (m_Feature != nullptr) {
         return true;
@@ -365,35 +379,43 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataPoint(long& oid, bool& isOver) {
 
     oid = poFeature->GetFID();
 
+    // The geometry belongs to the feature: only the feature may be destroyed.
+    // Returning nullptr with isOver == false means "skip this feature".
     OGRGeometry* geom = poFeature->GetGeometryRef();
+    if (geom == nullptr) {
+        // Shapefiles may contain features without geometry (null shapes).
+        m_MultiFeaturesIterator = 0;
+        OGRFeature::DestroyFeature(poFeature);
+        return nullptr;
+    }
+
     OGRPoint* pPoint = nullptr;
 
     if (wkbFlatten(geom->getGeometryType()) == wkbMultiPoint) {
         m_MultiFeaturesOid = oid;
 
         OGRMultiPoint* pmPoint = geom->toMultiPoint();
+        int nbPoints = pmPoint->getNumGeometries();
         OGRGeometry* geomPoint = pmPoint->getGeometryRef(m_MultiFeaturesIterator);
 
-        pPoint = geomPoint->toPoint();
-        if (!pPoint) {
-            wxLogWarning(_("Point %d is corrupted in file: '%s'!"), (int)poFeature->GetFID(),
-                         wxString(m_Layer->GetName()));
-            OGRFeature::DestroyFeature(poFeature);
-            return nullptr;
-        }
-        wxASSERT(wkbFlatten(pPoint->getGeometryType()) == wkbPoint);
-
-        wxRealPoint* pts = new wxRealPoint();
-        pts->x = pPoint->getX();
-        pts->y = pPoint->getY();
-
-        int nbPoints = pmPoint->getNumGeometries();
-
-        if (m_MultiFeaturesIterator >= pmPoint->getNumGeometries() - 1) {
+        // move to the next part (or to the next feature after the last part)
+        if (m_MultiFeaturesIterator >= nbPoints - 1) {
             m_MultiFeaturesIterator = 0;
         } else {
             m_MultiFeaturesIterator++;
         }
+
+        if (geomPoint == nullptr || wkbFlatten(geomPoint->getGeometryType()) != wkbPoint) {
+            wxLogWarning(_("Point %d is corrupted in file: '%s'!"), (int)oid, wxString(m_Layer->GetName()));
+            m_MultiFeaturesIterator = 0;
+            OGRFeature::DestroyFeature(poFeature);
+            return nullptr;
+        }
+        pPoint = geomPoint->toPoint();
+
+        wxRealPoint* pts = new wxRealPoint();
+        pts->x = pPoint->getX();
+        pts->y = pPoint->getY();
 
         OGRFeature::DestroyFeature(poFeature);
 
@@ -401,16 +423,12 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataPoint(long& oid, bool& isOver) {
     }
 
     if (wkbFlatten(geom->getGeometryType()) != wkbPoint) {
-        wxLogWarning(_("Point %d is not a single point in file: '%s'!"), (int)poFeature->GetFID(),
-                     wxString(m_Layer->GetName()));
+        wxLogWarning(_("Point %d is not a single point in file: '%s'!"), (int)oid, wxString(m_Layer->GetName()));
+        OGRFeature::DestroyFeature(poFeature);
         return nullptr;
     }
 
     pPoint = geom->toPoint();
-    if (!pPoint) {
-        wxLogWarning(_("Point %d is corrupted in file: '%s'!"), (int)poFeature->GetFID(), wxString(m_Layer->GetName()));
-        return nullptr;
-    }
 
     wxRealPoint* pts = new wxRealPoint();
     pts->x = pPoint->getX();
@@ -421,98 +439,109 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataPoint(long& oid, bool& isOver) {
     return pts;
 }
 
+void tmGISDataVectorSHP::_ReleaseFeature() {
+    if (m_Feature != nullptr) {
+        OGRFeature::DestroyFeature(m_Feature);
+        m_Feature = nullptr;
+    }
+    m_polyTotalRings = 0;
+}
+
 int tmGISDataVectorSHP::GetNextDataPolygonInfo(long& oid) {
     wxASSERT(m_Layer);
-    m_Feature = m_Layer->GetNextFeature();
+
+    // The feature read by the previous call (and its rings) is owned by m_Feature
+    // until here. Callers stop iterating when 0 is returned, so features that can't
+    // be drawn are skipped instead of ending the loop.
+    _ReleaseFeature();
+    while ((m_Feature = m_Layer->GetNextFeature()) != nullptr) {
+        oid = m_Feature->GetFID();
+
+        OGRGeometry* geom = m_Feature->GetGeometryRef();
+        if (geom == nullptr) {
+            // Shapefiles may contain features without geometry (null shapes).
+            _ReleaseFeature();
+            continue;
+        }
+
+        OGRwkbGeometryType myType = wkbFlatten(geom->getGeometryType());
+        if (myType != wkbPolygon) {
+            if (myType == wkbMultiPolygon) {
+                wxLogWarning(_("Unsupported multipolygons in file: '%s'!"), wxString(m_Layer->GetName()));
+            } else if (IsLoggingEnabled()) {
+                wxLogDebug(_T("Feature %ld is not a polygon"), oid);
+            }
+            _ReleaseFeature();
+            continue;
+        }
+
+        // check polygons validity, long operations #Bug 275
+        /*
+        if(!plgon->IsValid())
+        {
+            if (IsLoggingEnabled()){
+                wxLogDebug(_T("Polygon not valid @ FID : %ld"), m_Feature->GetFID());
+            }
+        }*/
+
+        // count rings + 1 (exterior ring)
+        m_polyTotalRings = geom->toPolygon()->getNumInteriorRings() + 1;
+        return m_polyTotalRings;
+    }
 
     // nothing more to read
-    if (m_Feature == nullptr) {
-        m_polyTotalRings = 0;
-        oid = -1;
-        return 0;
-    }
-
-    oid = m_Feature->GetFID();
-
-    OGRGeometry* geom = m_Feature->GetGeometryRef();
-
-    if (wkbFlatten(geom->getGeometryType()) == wkbMultiPolygon) {
-        wxLogWarning(_("Unsupported multipolygons in file: '%s'!"), wxString(m_Layer->GetName()));
-        return 0;
-    }
-
-    OGRPolygon* plgon = geom->toPolygon();
-    wxASSERT(plgon);
-
-    if (plgon == nullptr) {
-        if (IsLoggingEnabled()) {
-            wxLogDebug(_T("Conversion to polygon error"));
-        }
-        m_polyTotalRings = 0;
-        OGRFeature::DestroyFeature(m_Feature);
-        return 0;
-    }
-
-    // check polygons validity, long operations #Bug 275
-    /*
-    if(!plgon->IsValid())
-    {
-        if (IsLoggingEnabled()){
-            wxLogDebug(_T("Polygon not valid @ FID : %ld"), m_Feature->GetFID());
-        }
-    }*/
-
-    // count rings + 1 (exterior ring)
-    m_polyTotalRings = plgon->getNumInteriorRings() + 1;
-    return m_polyTotalRings;
+    m_polyTotalRings = 0;
+    oid = -1;
+    return 0;
 }
 
 wxRealPoint* tmGISDataVectorSHP::GetNextDataPolygon(int currentring, int& nbvertex) {
+    nbvertex = 0;
     if (m_Feature == nullptr) {
         if (IsLoggingEnabled()) {
             wxLogDebug(_T("Feature is null, call GetNextDataPolygonInfo first"));
         }
-        m_polyTotalRings = 0;
         return nullptr;
     }
 
-    OGRPolygon* plgon = (OGRPolygon*)m_Feature->GetGeometryRef();
-    wxASSERT(plgon);
+    // Rings belong to the polygon, which belongs to m_Feature: never destroy them here.
+    // m_Feature is released by the next GetNextDataPolygonInfo() call.
+    OGRGeometry* geom = m_Feature->GetGeometryRef();
+    if (geom == nullptr || wkbFlatten(geom->getGeometryType()) != wkbPolygon) {
+        return nullptr;
+    }
+    OGRPolygon* plgon = geom->toPolygon();
 
     // getting ring data (exterior then interior)
     OGRLineString* pLinePoly = nullptr;
-    if (currentring == 0)
+    if (currentring == 0) {
         pLinePoly = plgon->getExteriorRing();
-    else
+    } else if (currentring > 0 && currentring <= plgon->getNumInteriorRings()) {
         pLinePoly = plgon->getInteriorRing(currentring - 1);
+    }
 
     if (pLinePoly == nullptr) {
         if (IsLoggingEnabled()) {
             wxLogDebug(_T("Error getting ring for polygon. Ring num. is : %d"), currentring);
         }
-        m_polyTotalRings = 0;
-        OGRFeature::DestroyFeature(m_Feature);
         return nullptr;
     }
 
     // Exporting vertex for rings
-    nbvertex = pLinePoly->getNumPoints();
-    if (nbvertex <= 1) {
+    int myNbVertex = pLinePoly->getNumPoints();
+    if (myNbVertex <= 1) {
         if (IsLoggingEnabled()) {
             wxLogDebug(_T("Only one vertex or less in this polygon ring ???"));
         }
-        OGRGeometryFactory::destroyGeometry(pLinePoly);
         return nullptr;
     }
 
+    nbvertex = myNbVertex;
     wxRealPoint* pts = new wxRealPoint[nbvertex];
     for (int i = 0; i < nbvertex; i++) {
         pts[i].x = pLinePoly->getX(i);
         pts[i].y = pLinePoly->getY(i);
     }
-
-    // destroying feature only if all rings read
-    if (currentring == m_polyTotalRings) OGRFeature::DestroyFeature(m_Feature);
 
     return pts;
 }
@@ -526,10 +555,17 @@ wxRealPoint* tmGISDataVectorSHP::GetNextDataPolygon(int currentring, int& nbvert
   *******************************************************************************/
 OGRPolygon* tmGISDataVectorSHP::GetNextDataOGRPolygon(long& oid) {
     wxASSERT(m_Feature);
-    OGRPolygon* myPoly = (OGRPolygon*)m_Feature->GetGeometryRef();
+    if (m_Feature == nullptr) {
+        oid = wxNOT_FOUND;
+        return nullptr;
+    }
     oid = m_Feature->GetFID();
 
-    return myPoly;
+    OGRGeometry* geom = m_Feature->GetGeometryRef();
+    if (geom == nullptr || wkbFlatten(geom->getGeometryType()) != wkbPolygon) {
+        return nullptr;
+    }
+    return geom->toPolygon();
 }
 
 /***************************************************************************/ /**
@@ -1333,11 +1369,14 @@ bool tmGISDataVectorSHP::Rasterize(double rasterizefactor) {
     // read shp features
     std::vector<OGRGeometryH> ahGeometries;
     std::vector<double> adfFullBurnValues;
+    _ReleaseFeature();
     m_Layer->ResetReading();
     while ((m_Feature = m_Layer->GetNextFeature()) != nullptr) {
-        OGRGeometryH myGeom = m_Feature->GetGeometryRef()->clone();
-        ahGeometries.push_back(myGeom);
-        adfFullBurnValues.push_back(m_Feature->GetFID());
+        OGRGeometry* myGeomRef = m_Feature->GetGeometryRef();
+        if (myGeomRef != nullptr) {  // skip null shapes
+            ahGeometries.push_back(OGRGeometry::ToHandle(myGeomRef->clone()));
+            adfFullBurnValues.push_back(m_Feature->GetFID());
+        }
         OGRFeature::DestroyFeature(m_Feature);
     }
 
