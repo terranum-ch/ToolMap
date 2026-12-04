@@ -52,13 +52,14 @@ bool tmGISDataRaster::Open(const wxString &filename, bool bReadWrite) {
     tmGISData::Open(filename, bReadWrite);
 
     // convert utf wxString into char *
-    // const char* ascii_str =
-    char *buffer = new char[filename.Length() * sizeof(wxString)];
-    strcpy(buffer, (const char *) filename.mb_str(wxConvUTF8));
+    wxCharBuffer buffer = filename.mb_str(wxConvUTF8);
+    if (buffer.data() == nullptr || buffer.length() == 0) {
+        wxLogError(_("Unable to convert the file name '%s'"), filename);
+        return FALSE;
+    }
 
     // open the raster and return true if success
-    m_DataSet = (GDALDataset *) GDALOpen(buffer, (GDALAccess) false); // bReadWrite);
-    delete[] buffer;
+    m_DataSet = (GDALDataset *) GDALOpen(buffer.data(), (GDALAccess) false); // bReadWrite);
     if (m_DataSet == nullptr) {
         if (IsLoggingEnabled()) {
             wxLogDebug(_T("Unable to open %s : %s"), m_FileType, filename);

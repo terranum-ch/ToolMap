@@ -52,9 +52,11 @@ bool tmGISDataVectorSHP::Open(const wxString& filename, bool bReadWrite) {
     tmGISData::Open(filename, bReadWrite);
 
     // convert utf wxString into char *
-    // const char* ascii_str =
-    char* buffer = new char[filename.Length() * sizeof(wxString)];
-    strcpy(buffer, (const char*)filename.mb_str(wxConvUTF8));
+    wxCharBuffer buffer = filename.mb_str(wxConvUTF8);
+    if (buffer.data() == nullptr || buffer.length() == 0) {
+        wxLogError(_("Unable to convert the file name '%s'"), filename);
+        return false;
+    }
 
     // open the shapefile and return true if success
     unsigned int openFlags = GDAL_OF_VECTOR | GDAL_OF_READONLY;
@@ -62,8 +64,7 @@ bool tmGISDataVectorSHP::Open(const wxString& filename, bool bReadWrite) {
         openFlags = GDAL_OF_VECTOR | GDAL_OF_UPDATE;
     }
 
-    m_Datasource = (GDALDataset*)GDALOpenEx(buffer, openFlags, nullptr, nullptr, nullptr);
-    wxDELETEA(buffer);
+    m_Datasource = (GDALDataset*)GDALOpenEx(buffer.data(), openFlags, nullptr, nullptr, nullptr);
 
     if (m_Datasource == nullptr) {
         if (IsLoggingEnabled()) {
@@ -823,14 +824,16 @@ bool tmGISDataVectorSHP::CreateFile(const wxFileName& filename, int type) {
 
     // creating the file
     wxString mysFileName = filename.GetFullPath();
-    char* buffer = new char[mysFileName.Length() * sizeof(wxString)];
-    strcpy(buffer, (const char*)mysFileName.mb_str(wxConvUTF8));
-    m_Datasource = poDriver->Create(buffer,
+    wxCharBuffer buffer = mysFileName.mb_str(wxConvUTF8);
+    if (buffer.data() == nullptr || buffer.length() == 0) {
+        wxLogError(_("Unable to convert the file name '%s'"), mysFileName);
+        return false;
+    }
+    m_Datasource = poDriver->Create(buffer.data(),
                                     0,  // x size, not used for vector
                                     0,  // y size, not used for vector
                                     0,  // nb of bands
                                     GDT_Unknown, NULL);
-    wxDELETEA(buffer);
 
     if (m_Datasource == nullptr) {
         wxLogError(_("Creation of file '%s' failed. Is it open in another software?"), filename.GetFullName().c_str());
@@ -860,10 +863,12 @@ bool tmGISDataVectorSHP::CreateFile(const wxFileName& filename, int type) {
 
     // creating the layer
     wxString myFileNameWOExt = filename.GetName();
-    char* buffer2 = new char[myFileNameWOExt.Length() * sizeof(wxString)];
-    strcpy(buffer2, (const char*)myFileNameWOExt.mb_str(wxConvUTF8));
-    m_Layer = m_Datasource->CreateLayer(buffer2, nullptr, myGeomType, nullptr);
-    wxDELETEA(buffer2);
+    wxCharBuffer buffer2 = myFileNameWOExt.mb_str(wxConvUTF8);
+    if (buffer2.data() == nullptr || buffer2.length() == 0) {
+        wxLogError(_("Unable to convert the layer name '%s'"), myFileNameWOExt);
+        return false;
+    }
+    m_Layer = m_Datasource->CreateLayer(buffer2.data(), nullptr, myGeomType, nullptr);
 
     if (m_Layer == nullptr) {
         wxASSERT_MSG(0, _T("Layer creation failed."));
@@ -886,10 +891,12 @@ bool tmGISDataVectorSHP::AddFieldText(const wxString& fieldname, int size) {
     wxASSERT(m_Layer);
     bool bReturn = true;
 
-    char* buffer = new char[fieldname.Length() * sizeof(wxString)];
-    strcpy(buffer, (const char*)fieldname.mb_str(wxConvUTF8));
-    OGRFieldDefn oField(buffer, OFTString);
-    wxDELETEA(buffer);
+    wxCharBuffer buffer = fieldname.mb_str(wxConvUTF8);
+    if (buffer.data() == nullptr || buffer.length() == 0) {
+        wxLogError(_("Unable to convert the field name '%s'"), fieldname);
+        return false;
+    }
+    OGRFieldDefn oField(buffer.data(), OFTString);
 
     oField.SetWidth(size);
 
@@ -912,13 +919,15 @@ bool tmGISDataVectorSHP::AddFieldNumeric(const wxString& fieldname, bool isfloat
     wxASSERT(m_Layer);
     bool bReturn = true;
 
-    char* buffer = new char[fieldname.Length() * sizeof(wxString)];
-    strcpy(buffer, (const char*)fieldname.mb_str(wxConvUTF8));
+    wxCharBuffer buffer = fieldname.mb_str(wxConvUTF8);
+    if (buffer.data() == nullptr || buffer.length() == 0) {
+        wxLogError(_("Unable to convert the field name '%s'"), fieldname);
+        return false;
+    }
     OGRFieldType myFieldType = OFTInteger;
     if (isfloat) myFieldType = OFTReal;
 
-    OGRFieldDefn oField(buffer, myFieldType);
-    wxDELETEA(buffer);
+    OGRFieldDefn oField(buffer.data(), myFieldType);
 
     if (m_Layer->CreateField(&oField) != OGRERR_NONE) {
         wxASSERT_MSG(0, _T("Creating int field failed."));
@@ -937,10 +946,12 @@ bool tmGISDataVectorSHP::AddFieldDate(const wxString& fieldname) {
     wxASSERT(m_Layer);
     bool bReturn = true;
 
-    char* buffer = new char[fieldname.Length() * sizeof(wxString)];
-    strcpy(buffer, (const char*)fieldname.mb_str(wxConvUTF8));
-    OGRFieldDefn oField(buffer, OFTDateTime);
-    wxDELETEA(buffer);
+    wxCharBuffer buffer = fieldname.mb_str(wxConvUTF8);
+    if (buffer.data() == nullptr || buffer.length() == 0) {
+        wxLogError(_("Unable to convert the field name '%s'"), fieldname);
+        return false;
+    }
+    OGRFieldDefn oField(buffer.data(), OFTDateTime);
 
     if (m_Layer->CreateField(&oField) != OGRERR_NONE) {
         wxASSERT_MSG(0, _T("Creating int field failed."));

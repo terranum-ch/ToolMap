@@ -63,6 +63,52 @@ class TestGISDataRobustness : public ::testing::Test {
     }
 };
 
+TEST_F(TestGISDataRobustness, EmptyNamesAreRejected) {
+    tmGISDataVectorSHP shp;
+    EXPECT_FALSE(shp.Open(wxEmptyString));
+
+    tmGISDataRasterTIFF raster;
+    EXPECT_FALSE(raster.Open(wxEmptyString));
+}
+
+// file, layer and field names are converted to UTF-8 for GDAL
+TEST_F(TestGISDataRobustness, ShapefileWithNonAsciiName) {
+    wxFileName myFile(wxFileName::GetTempDir(), wxString::FromUTF8("tm_r\xC3\xA9sum\xC3\xA9_\xE5\x9C\xB0\xE5\x9B\xBE"),
+                      _T("shp"));
+    const wxString myExtensions[] = {_T("shp"), _T("shx"), _T("dbf"), _T("prj"), _T("cpg")};
+    auto removeFiles = [&]() {
+        for (const auto& ext : myExtensions) {
+            wxFileName f(myFile);
+            f.SetExt(ext);
+            if (f.FileExists()) wxRemoveFile(f.GetFullPath());
+        }
+    };
+    removeFiles();
+
+    {
+        tmGISDataVectorSHP shp;
+        ASSERT_TRUE(shp.CreateFile(myFile, 1));
+        EXPECT_TRUE(shp.AddFieldText(_T("NAME"), 20));
+        EXPECT_TRUE(shp.AddFieldNumeric(_T("VALUE"), true));
+        EXPECT_TRUE(shp.AddFieldDate(_T("DATE")));
+        EXPECT_FALSE(shp.AddFieldText(wxEmptyString, 20));
+        EXPECT_FALSE(shp.AddFieldNumeric(wxEmptyString, false));
+        EXPECT_FALSE(shp.AddFieldDate(wxEmptyString));
+    }
+
+    {
+        tmGISDataVectorSHP shp;
+        ASSERT_TRUE(shp.Open(myFile.GetFullPath()));
+        wxArrayString myFields;
+        EXPECT_TRUE(shp.GetFieldsName(myFields));
+        ASSERT_EQ(myFields.GetCount(), 3);
+        EXPECT_EQ(myFields[0], _T("NAME"));
+        EXPECT_EQ(myFields[1], _T("VALUE"));
+        EXPECT_EQ(myFields[2], _T("DATE"));
+    }
+    removeFiles();
+}
+
 TEST_F(TestGISDataRobustness, LineReaderSkipsNullAndDegenerateGeometries) {
     tmGISDataVectorSHPMemory shp;
     ASSERT_TRUE(shp.CreateFile(wxFileName("robustness_lines"), 0));
