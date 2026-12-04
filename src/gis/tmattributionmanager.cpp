@@ -18,6 +18,8 @@
 
 #include "tmattributionmanager.h"
 
+#include <memory>
+
 #include "../core/tmstatsevent.h"
 #include "../database/database_tm.h"  // for database
 #include "../gui/aattribbatch_dlg.h"  // batch attribution window
@@ -553,13 +555,27 @@ tmAttributionData* tmAttributionManager::CreateAttributionData(int type) {
   @date 16 February 2009
   *******************************************************************************/
 void tmAttributionManager::OnCopyAttribution(wxCommandEvent& event) {
-    tmAttributionData* myAttrib = CreateAttributionData(m_TocCtrl->GetEditLayer()->GetType());
+    // the array is allocated by the sender (tmEditManager) and owned by this handler
+    std::unique_ptr<wxArrayLong> mySelectedValuesOwner(static_cast<wxArrayLong*>(event.GetClientData()));
+    wxArrayLong* mySelectedValues = mySelectedValuesOwner.get();
+    if (mySelectedValues == nullptr || mySelectedValues->IsEmpty()) {
+        return;
+    }
+
+    // editing may have been stopped since the event was queued
+    tmLayerProperties* myEditLayer = m_TocCtrl->GetEditLayer();
+    if (myEditLayer == nullptr) {
+        wxLogError(_("No layer in edition, attribution not copied"));
+        return;
+    }
+
+    std::unique_ptr<tmAttributionData> myAttribOwner(CreateAttributionData(myEditLayer->GetType()));
+    tmAttributionData* myAttrib = myAttribOwner.get();
     if (!myAttrib) return;
 
     // init
-    wxArrayLong* mySelectedValues = (wxArrayLong*)event.GetClientData();
     myAttrib->Create(mySelectedValues, m_pDB);
-    myAttrib->SetDataBaseTable(TABLE_NAME_GIS_ATTRIBUTION[m_TocCtrl->GetEditLayer()->GetType()]);
+    myAttrib->SetDataBaseTable(TABLE_NAME_GIS_ATTRIBUTION[myEditLayer->GetType()]);
 
     // copy attribution basic
     myAttrib->CopyAttributesBasic(event.GetExtraLong());
@@ -585,10 +601,8 @@ void tmAttributionManager::OnCopyAttribution(wxCommandEvent& event) {
     // get advanced attribution values (if existing)
     wxArrayString myValues;
     bool bGetAAttrib = myAttrib->GetAttributesAdvanced(event.GetExtraLong(), &myLayersInfoArray, myValues);
-    if (!bGetAAttrib) {
+    if (!bGetAAttrib || myLayersInfoArray.IsEmpty()) {
         // wxLogError(_T("Problem getting advanced attribution values"));
-        wxDELETE(mySelectedValues);
-        wxDELETE(myAttrib);
         return;
     }
 
@@ -605,9 +619,6 @@ void tmAttributionManager::OnCopyAttribution(wxCommandEvent& event) {
             wxLogError("Error setting advanced attribution for object id: %ld!", mySelectedValues->Item(i));
         }
     }
-
-    wxDELETE(mySelectedValues);
-    wxDELETE(myAttrib);
 }
 
 /***************************************************************************/ /**

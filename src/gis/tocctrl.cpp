@@ -594,9 +594,10 @@ void TocCtrl::OnMenuShowLabels(wxCommandEvent& event) {
         return;
     }
     wxASSERT(node->m_LayerProp->GetSymbolRef());
+    // processed synchronously: the item must not be removed before it's used
     wxCommandEvent Evt(tmEVT_LM_SHOW_LABELS, wxID_ANY);
     Evt.SetClientData(item);
-    GetEventHandler()->QueueEvent(Evt.Clone());
+    GetEventHandler()->ProcessEvent(Evt);
 }
 
 void TocCtrl::OnMenuEditing(wxCommandEvent& event) {

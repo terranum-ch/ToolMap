@@ -779,12 +779,13 @@ bool tmLayerManager::ZoomToLayer(long layerid) {
 void tmLayerManager::OnSizeChange(wxCommandEvent& event) {
     // pass size to scale object but don't make
     // any computation if no project are opened
-    tmArraySize* mySizes = (tmArraySize*)event.GetClientData();
-    wxASSERT(mySizes);
+    // owned by the sender (tmRenderer), the event is processed synchronously
+    auto* mySizes = static_cast<tmArraySize*>(event.GetClientData());
+    if (mySizes == nullptr || mySizes->GetCount() < 2) {
+        return;
+    }
     wxSize myOldSize = mySizes->Item(0);
     wxSize myNewSize = mySizes->Item(1);
-    // bool mybSmaller = (bool) event.GetInt();
-    delete mySizes;
 
     // actual wnd extent
     m_Scale.SetWindowExtent(wxRect(0, 0, myNewSize.GetWidth(), myNewSize.GetHeight()));

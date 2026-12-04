@@ -173,16 +173,16 @@ void tmRenderer::OnSizeChange(wxSizeEvent& event) {
         return;
     }
 
-    // new size array object, will be deleted in the layer manager
-    tmArraySize* mySizes = new tmArraySize();
-    mySizes->Add(m_OldSize);
-    mySizes->Add(myActualSize);
+    // processed synchronously, the sizes stay owned by this function
+    tmArraySize mySizes;
+    mySizes.Add(m_OldSize);
+    mySizes.Add(myActualSize);
 
     m_OldSize = myActualSize;
     // send size to the layermanager
     wxCommandEvent evt(tmEVT_LM_SIZE_CHANGED, wxID_ANY);
     evt.SetInt(bSmaller);
-    evt.SetClientData(mySizes);
+    evt.SetClientData(&mySizes);
     GetEventHandler()->ProcessEvent(evt);
 }
 
@@ -192,16 +192,16 @@ void tmRenderer::InitSize() {
     BitmapUpdateSize();
     BitmapSetToWhite();
 
-    // new size array object, will be deleted in the layer manager
-    tmArraySize* mySizes = new tmArraySize();
-    mySizes->Add(m_OldSize);
-    mySizes->Add(myActualSize);
+    // processed synchronously, the sizes stay owned by this function
+    tmArraySize mySizes;
+    mySizes.Add(m_OldSize);
+    mySizes.Add(myActualSize);
 
     m_OldSize = myActualSize;
     // send size to the layermanager
     wxCommandEvent evt(tmEVT_LM_SIZE_CHANGED, wxID_ANY);
     evt.SetInt(false);
-    evt.SetClientData(mySizes);
+    evt.SetClientData(&mySizes);
     GetEventHandler()->ProcessEvent(evt);
 }
 

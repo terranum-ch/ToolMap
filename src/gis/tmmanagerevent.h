@@ -27,6 +27,13 @@
 #include <wx/wx.h>
 #endif
 
+// Ownership of data passed with wxCommandEvent::SetClientData():
+// - Queued events (QueueEvent / AddPendingEvent): the sender allocates the data with new and the
+//   single handler of the event deletes it on every path (use std::unique_ptr). The handler must not
+//   call event.Skip() with the data still attached.
+// - Processed events (ProcessEvent): the sender keeps ownership (usually a stack variable) and the
+//   handler must not delete it nor keep a pointer to it.
+
 DECLARE_EVENT_TYPE(tmEVT_SELECTION_DONE, -1)
 
 DECLARE_EVENT_TYPE(tmEVT_QUERY_RUN, -1);
