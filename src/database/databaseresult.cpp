@@ -101,9 +101,12 @@ bool DataBaseResult::GetValue(int col, wxString& value) {
         return false;
     }
 
-    wxASSERT(m_Row);
-    wxASSERT(col >= 0 && col < GetColCount());
+    if (col < 0 || col >= GetColCount()) {
+        wxLogError(_("Column %d doesn't exist"), col);
+        return false;
+    }
 
+    // NULL is returned as an empty string
     value = wxString(m_Row[col], wxConvUTF8);
     return true;
 }

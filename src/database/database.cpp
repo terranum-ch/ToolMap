@@ -439,8 +439,9 @@ bool DataBase::DataBaseGetNextResult(wxArrayLong& results) {
             _T("DataBaseGetNextResult(long) function instead of this one"));
     }
 
+    // NULL values are returned as wxNOT_FOUND to keep the column positions
     for (unsigned int i = 0; i < myCols; i++) {
-        results.Add(atol(record[i]));
+        results.Add(record[i] != nullptr ? atol(record[i]) : wxNOT_FOUND);
     }
     return true;
 }
@@ -450,6 +451,7 @@ bool DataBase::DataBaseGetNextResult(wxDouble& result) {
 
     MYSQL_ROW record = NULL;
     if (!DBGetNextRecord(record)) return false;
+    if (record[0] == nullptr) return false;
     wxString myStringDouble(record[0]);
     myStringDouble.ToCDouble(&result);
     return true;
@@ -533,6 +535,8 @@ bool DataBase::DataBaseGetResults(wxArrayLong& results) {
     while (1) {
         if (!DBGetNextRecord(record)) break;
 
+        // NULL values are skipped (e.g. MAX() on an empty table)
+        if (record[0] == nullptr) continue;
         results.Add(atol(record[0]));
     }
 
@@ -560,6 +564,8 @@ bool DataBase::DataBaseGetResults(wxArrayDouble& results) {
     while (1) {
         if (!DBGetNextRecord(record)) break;
 
+        // NULL values are skipped (e.g. MAX() on an empty table)
+        if (record[0] == nullptr) continue;
         results.Add(atof(record[0]));
     }
 

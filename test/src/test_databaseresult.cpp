@@ -150,3 +150,20 @@ TEST_F(TestDatabaseResults, GetValueGeomInvalid) {
     EXPECT_FALSE(myRes.GetValue(-1, &myGeom));
     EXPECT_EQ(myGeom, nullptr);
 }
+
+TEST_F(TestDatabaseResults, GetValueNullAndOutOfRange) {
+    EXPECT_TRUE(m_db->DataBaseQuery(_T("SELECT 1, NULL")));
+    DataBaseResult myRes;
+    EXPECT_TRUE(m_db->DataBaseGetResults(&myRes));
+    EXPECT_TRUE(myRes.NextRow());
+
+    wxString myValue = _T("not empty");
+    EXPECT_TRUE(myRes.GetValue(1, myValue));
+    EXPECT_TRUE(myValue.IsEmpty());
+
+    long myLong = 0;
+    EXPECT_FALSE(myRes.GetValue(1, myLong));
+    EXPECT_FALSE(myRes.GetValue(2, myValue));
+    EXPECT_FALSE(myRes.GetValue(-1, myValue));
+    EXPECT_FALSE(myRes.GetValue(5, myLong));
+}

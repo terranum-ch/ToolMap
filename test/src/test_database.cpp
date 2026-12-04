@@ -353,3 +353,58 @@ TEST_F(TestDatabase, EscapeStringRoundTrip) {
     m_db->DataBaseClearResults();
     EXPECT_EQ(myCount, 1);
 }
+
+// NULL values (e.g. MAX() on an empty selection) must not be converted
+TEST_F(TestDatabase, NullResults) {
+    ASSERT_TRUE(m_db->DataBaseOpen(g_TestPathPRJ, g_TestPrj_CombioulaCorrect));
+
+    // one NULL row: list getters skip it
+    wxArrayLong myLongs;
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT NULL")));
+    EXPECT_FALSE(m_db->DataBaseGetResults(myLongs));
+    EXPECT_EQ(myLongs.GetCount(), 0);
+
+    wxArrayDouble myDoubles;
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT NULL UNION ALL SELECT 2.5")));
+    EXPECT_TRUE(m_db->DataBaseGetResults(myDoubles));
+    ASSERT_EQ(myDoubles.GetCount(), 1);
+    EXPECT_DOUBLE_EQ(myDoubles[0], 2.5);
+
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT NULL UNION ALL SELECT 7")));
+    EXPECT_TRUE(m_db->DataBaseGetResults(myLongs));
+    ASSERT_EQ(myLongs.GetCount(), 1);
+    EXPECT_EQ(myLongs[0], 7);
+
+    // row getters
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT 3, NULL, 5")));
+    EXPECT_TRUE(m_db->DataBaseGetNextResult(myLongs));
+    ASSERT_EQ(myLongs.GetCount(), 3);
+    EXPECT_EQ(myLongs[0], 3);
+    EXPECT_EQ(myLongs[1], wxNOT_FOUND);
+    EXPECT_EQ(myLongs[2], 5);
+    m_db->DataBaseClearResults();
+
+    long myLong = 0;
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT MAX(SETTING_DBK) FROM prj_settings WHERE SETTING_DBK < 0")));
+    EXPECT_FALSE(m_db->DataBaseGetNextResult(myLong));
+    m_db->DataBaseClearResults();
+
+    double myDouble = 1.0;
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT NULL")));
+    EXPECT_FALSE(m_db->DataBaseGetNextResult(myDouble));
+    m_db->DataBaseClearResults();
+
+    wxString myString = _T("not empty");
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT NULL")));
+    EXPECT_TRUE(m_db->DataBaseGetNextResult(myString));
+    EXPECT_TRUE(myString.IsEmpty());
+    m_db->DataBaseClearResults();
+
+    wxArrayDouble myRowDoubles;
+    ASSERT_TRUE(m_db->DataBaseQuery(_T("SELECT 1.5, NULL")));
+    EXPECT_TRUE(m_db->DataBaseGetNextResult(myRowDoubles));
+    ASSERT_EQ(myRowDoubles.GetCount(), 2);
+    EXPECT_DOUBLE_EQ(myRowDoubles[0], 1.5);
+    EXPECT_DOUBLE_EQ(myRowDoubles[1], 0.0);
+    m_db->DataBaseClearResults();
+}
