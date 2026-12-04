@@ -121,3 +121,23 @@ TEST_F(TestAdvAttribManager, Attribute) {
     int attributedObjects = myManager.Attribute(1, myTestField, _T("Secondary"));
     EXPECT_EQ(attributedObjects, 2);
 }
+
+TEST_F(TestAdvAttribManager, AttributeUnknownEnumerationValue) {
+    tmSelectedDataMemory mySelData;
+    mySelData.SetLayerID(0);
+    wxArrayLong* mySelected = new wxArrayLong;
+    mySelected->Add(8);
+    mySelected->Add(9);
+    mySelData.AddSelected(mySelected);
+
+    tmAAttribBatchManager myManager(m_prj, m_db, &mySelData, LAYER_LINE);
+
+    PrjMemFieldArray myFields;
+    ASSERT_TRUE(myManager.GetFields(1, myFields));
+    ProjectDefMemoryFields myTestField = *(myFields.Item(0));
+    ASSERT_EQ(myTestField.m_FieldType, TM_FIELD_ENUMERATION);
+
+    // a value that isn't one of the coded values must abort the attribution
+    EXPECT_EQ(myManager.Attribute(1, myTestField, _T("Not a coded value")), wxNOT_FOUND);
+    EXPECT_EQ(myManager.Attribute(1, myTestField, wxEmptyString), wxNOT_FOUND);
+}

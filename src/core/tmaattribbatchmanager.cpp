@@ -256,6 +256,8 @@ int tmAAttribBatchManager::Attribute(long layerid, const ProjectDefMemoryFields&
 
     // if enumeration, insert ID instead of text value
     if (field.m_FieldType == TM_FIELD_ENUMERATION) {
+        // the text value must not be used if no coded value matches
+        myValueCleaned = wxEmptyString;
         for (unsigned int i = 0; i < field.m_pCodedValueArray.GetCount(); i++) {
             ProjectDefMemoryFieldsCodedVal* myVal = field.m_pCodedValueArray[i];
             wxASSERT(myVal);
