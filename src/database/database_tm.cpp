@@ -2748,11 +2748,31 @@ OGRGeometry* DataBaseTM::GeometryLoad(long oid, int layertype) {
         return nullptr;
     }
 
-    wxASSERT(row_length.GetCount() == 1);
     OGRGeometry* geometry = nullptr;
-    // Geometry columns will have the first 4 bytes contain the SRID.
-    OGRGeometryFactory::createFromWkb(((unsigned char*)row[0]) + 4, NULL, &geometry, row_length.Item(0) - 4);
+    if (row_length.GetCount() > 0) {
+        geometry = CreateGeometryFromMySQL(row[0], row_length.Item(0));
+    }
     DataBaseClearResults();
+    if (geometry == nullptr) {
+        wxLogError(_("Geometry for id %ld is empty or corrupted"), oid);
+    }
+    return geometry;
+}
+
+OGRGeometry* DataBaseTM::CreateGeometryFromMySQL(const char* value, unsigned long length) {
+    // Geometry columns start with 4 bytes containing the SRID, followed by the WKB.
+    const unsigned long sridSize = 4;
+    if (value == nullptr || length <= sridSize) {
+        return nullptr;
+    }
+
+    OGRGeometry* geometry = nullptr;
+    OGRErr err = OGRGeometryFactory::createFromWkb(reinterpret_cast<const unsigned char*>(value) + sridSize, nullptr,
+                                                   &geometry, static_cast<size_t>(length - sridSize));
+    if (err != OGRERR_NONE) {
+        OGRGeometryFactory::destroyGeometry(geometry);
+        return nullptr;
+    }
     return geometry;
 }
 

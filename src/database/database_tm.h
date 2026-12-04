@@ -261,6 +261,10 @@ class DataBaseTM : public DataBase {
 
     OGRGeometry* GeometryLoad(long oid, int layertype);
 
+    // Builds a geometry from a geometry column value as MySQL stores it (4 bytes SRID followed by WKB).
+    // Returns nullptr for NULL, truncated or corrupted values. The caller owns the returned geometry.
+    static OGRGeometry* CreateGeometryFromMySQL(const char* value, unsigned long length);
+
     // attribution operations
     bool DeleteAttribution(wxArrayLong* selected, int layertype);
 

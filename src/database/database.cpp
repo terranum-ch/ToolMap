@@ -488,7 +488,11 @@ bool DataBase::DataBaseGetNextRowResult(MYSQL_ROW& row, tmArrayULong& lengths) {
     wxASSERT(myNumFields > 0);
 
     unsigned long* myTempLength = mysql_fetch_lengths(m_MySQLRes);
-    wxASSERT(*myTempLength != 0);
+    if (myTempLength == nullptr) {
+        wxLogError(_("Unable to get the length of the result columns"));
+        row = NULL;
+        return false;
+    }
 
     for (unsigned int i = 0; i < myNumFields; i++) lengths.Add(myTempLength[i]);
 

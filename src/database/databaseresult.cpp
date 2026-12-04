@@ -151,13 +151,26 @@ bool DataBaseResult::GetValue(int col, OGRGeometry** geometry) {
         return false;
     }
 
-    // compute lengths is buggy
-    //_GetRowLength();
-    // wxASSERT(m_RowLengths.GetCount() > 0);
+    *geometry = nullptr;
+    if (col < 0 || col >= GetColCount()) {
+        wxLogError(_("Column %d doesn't exist"), col);
+        return false;
+    }
+
+    // lengths of the current row (_GetRowLength() caches the first row only)
+    unsigned long* myLengths = mysql_fetch_lengths(*m_ResultSet);
+    if (myLengths == nullptr || m_Row[col] == nullptr || myLengths[col] == 0) {
+        wxLogMessage(_("No geometry in this row"));
+        return false;
+    }
 
     // Use SELECT AsWKB(OBJECT_GEOMETRY) queries
-    unsigned char* myChar = ((unsigned char*)m_Row[col]);
-    OGRErr myError = OGRGeometryFactory::createFromWkb(myChar, NULL, geometry, -1);
+    auto myChar = reinterpret_cast<const unsigned char*>(m_Row[col]);
+    OGRErr myError = OGRGeometryFactory::createFromWkb(myChar, nullptr, geometry, static_cast<size_t>(myLengths[col]));
+    if (myError != OGRERR_NONE) {
+        OGRGeometryFactory::destroyGeometry(*geometry);
+        *geometry = nullptr;
+    }
     switch (myError) {
         case OGRERR_NOT_ENOUGH_DATA:
             wxLogMessage(_("Not enough data for creating geometry"));
@@ -175,7 +188,7 @@ bool DataBaseResult::GetValue(int col, OGRGeometry** geometry) {
             break;
     }
 
-    return true;
+    return *geometry != nullptr;
 }
 
 bool DataBaseResult::NextRow() {

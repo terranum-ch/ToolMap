@@ -113,44 +113,67 @@ tmRealRect tmGISDataVectorMYSQL::GetMinimalBoundingRectangle() {
         return tmRealRect(0, 0, 0, 0);
     }
 
-    OGRGeometry* poGeometry = CreateDataBaseGeometry(row, row_length);
-    wxASSERT(poGeometry);
-
-    poGeometry->getEnvelope(&oEnv);
-    psExtent->MinX = oEnv.MinX;
-    psExtent->MinY = oEnv.MinY;
-    psExtent->MaxX = oEnv.MaxX;
-    psExtent->MaxY = oEnv.MaxY;
-
-    OGRGeometryFactory::destroyGeometry(poGeometry);
-
-    // loop all lines
-    while (m_DB->DataBaseGetNextRowResult(row, row_length)) {
-        // compute the geometry and get the xmin xmax, ymin, ymax
+    // loop all lines, compute the geometry and get the xmin xmax, ymin, ymax
+    // (NULL or corrupted geometries are ignored)
+    bool bHasExtent = false;
+    do {
         OGRGeometry* poGeometry = CreateDataBaseGeometry(row, row_length);
-        if (poGeometry != nullptr) {
-            poGeometry->getEnvelope(&oEnv);
-            if (oEnv.MinX < psExtent->MinX) psExtent->MinX = oEnv.MinX;
-            if (oEnv.MinY < psExtent->MinY) psExtent->MinY = oEnv.MinY;
-            if (oEnv.MaxX > psExtent->MaxX) psExtent->MaxX = oEnv.MaxX;
-            if (oEnv.MaxY > psExtent->MaxY) psExtent->MaxY = oEnv.MaxY;
+        if (poGeometry == nullptr) {
+            continue;
         }
+        poGeometry->getEnvelope(&oEnv);
         OGRGeometryFactory::destroyGeometry(poGeometry);
-    }
+        if (!bHasExtent) {
+            *psExtent = oEnv;
+            bHasExtent = true;
+            continue;
+        }
+        if (oEnv.MinX < psExtent->MinX) psExtent->MinX = oEnv.MinX;
+        if (oEnv.MinY < psExtent->MinY) psExtent->MinY = oEnv.MinY;
+        if (oEnv.MaxX > psExtent->MaxX) psExtent->MaxX = oEnv.MaxX;
+        if (oEnv.MaxY > psExtent->MaxY) psExtent->MaxY = oEnv.MaxY;
+    } while (m_DB->DataBaseGetNextRowResult(row, row_length));
     m_DB->DataBaseClearResults();
+
+    if (!bHasExtent) {
+        wxDELETE(psExtent);
+        return tmRealRect(0, 0, 0, 0);
+    }
     tmRealRect myRect(psExtent->MinX, psExtent->MinY, psExtent->MaxX, psExtent->MaxY);
     wxDELETE(psExtent);
     return myRect;
 }
 
 OGRGeometry* tmGISDataVectorMYSQL::CreateDataBaseGeometry(MYSQL_ROW& row, const tmArrayULong& row_lengths,
-                                                          int geometry_col) {
-    OGRGeometry* geometry = nullptr;
-    // Geometry columns will have the first 4 bytes contain the SRID.
-    OGRGeometryFactory::createFromWkb(((unsigned char*)row[geometry_col]) + 4, nullptr, &geometry,
-                                      row_lengths.Item(geometry_col) - 4);
+                                                          int geometry_col, OGRwkbGeometryType expected_type) {
+    if (row == nullptr || geometry_col < 0 || static_cast<size_t>(geometry_col) >= row_lengths.GetCount()) {
+        return nullptr;
+    }
 
+    OGRGeometry* geometry = DataBaseTM::CreateGeometryFromMySQL(row[geometry_col], row_lengths.Item(geometry_col));
+    if (geometry != nullptr && expected_type != wkbUnknown &&
+        wkbFlatten(geometry->getGeometryType()) != expected_type) {
+        OGRGeometryFactory::destroyGeometry(geometry);
+        return nullptr;
+    }
     return geometry;
+}
+
+OGRGeometry* tmGISDataVectorMYSQL::_GetNextValidGeometry(MYSQL_ROW& row, tmArrayULong& row_lengths, long& oid,
+                                                         OGRwkbGeometryType expected_type) {
+    while (m_DB->DataBaseGetNextRowResult(row, row_lengths)) {
+        oid = GetOid(row, 0);
+        OGRGeometry* geometry = CreateDataBaseGeometry(row, row_lengths, 1, expected_type);
+        if (geometry != nullptr) {
+            return geometry;
+        }
+        if (IsLoggingEnabled()) {
+            wxLogWarning(_("Geometry of object %ld in '%s' is empty, corrupted or of the wrong type, skipped."), oid,
+                         GetShortFileName());
+        }
+    }
+    m_DB->DataBaseClearResults();
+    return nullptr;
 }
 
 /***************************************************************************/ /**
@@ -239,9 +262,16 @@ wxRealPoint* tmGISDataVectorMYSQL::GetNextDataLine(int& nbvertex, long& oid, boo
         return nullptr;
     }
 
-    OGRLineString* pline = (OGRLineString*)CreateDataBaseGeometry(row, row_length, 1);
+    OGRLineString* pline = (OGRLineString*)CreateDataBaseGeometry(row, row_length, 1, wkbLineString);
     oid = GetOid(row, 0);
-    wxASSERT(pline);
+    if (pline == nullptr) {
+        // skip this line, isOver is still false
+        if (IsLoggingEnabled()) {
+            wxLogWarning(_("Line %ld is empty or corrupted, skipped."), oid);
+        }
+        nbvertex = 0;
+        return nullptr;
+    }
     nbvertex = pline->getNumPoints();
     if (nbvertex <= 1) {
         if (IsLoggingEnabled()) {
@@ -273,15 +303,7 @@ OGRLineString* tmGISDataVectorMYSQL::GetNextDataLine(long& oid) {
         return nullptr;
     }
 
-    if (!m_DB->DataBaseGetNextRowResult(row, row_length)) {
-        m_DB->DataBaseClearResults();
-        return nullptr;
-    }
-
-    OGRLineString* pline = (OGRLineString*)CreateDataBaseGeometry(row, row_length, 1);
-    oid = GetOid(row, 0);
-    wxASSERT(pline);
-    return pline;
+    return (OGRLineString*)_GetNextValidGeometry(row, row_length, oid, wkbLineString);
 }
 
 OGRPoint* tmGISDataVectorMYSQL::GetOGRNextDataPoint(long& oid) {
@@ -296,14 +318,7 @@ OGRPoint* tmGISDataVectorMYSQL::GetOGRNextDataPoint(long& oid) {
         return nullptr;
     }
 
-    if (!m_DB->DataBaseGetNextRowResult(row, row_length)) {
-        m_DB->DataBaseClearResults();
-        return nullptr;
-    }
-
-    OGRPoint* ppoint = (OGRPoint*)CreateDataBaseGeometry(row, row_length, 1);
-    oid = GetOid(row, 0);
-    return ppoint;
+    return (OGRPoint*)_GetNextValidGeometry(row, row_length, oid, wkbPoint);
 }
 
 OGRPoint* tmGISDataVectorMYSQL::GetNextDataPointWithAttrib(long& oid, wxArrayString& values) {
@@ -319,8 +334,8 @@ OGRPoint* tmGISDataVectorMYSQL::GetNextDataPointWithAttrib(long& oid, wxArrayStr
         return nullptr;
     }
 
-    if (!m_DB->DataBaseGetNextRowResult(row, row_length)) {
-        m_DB->DataBaseClearResults();
+    auto ppoint = (OGRPoint*)_GetNextValidGeometry(row, row_length, oid, wkbPoint);
+    if (ppoint == nullptr) {
         return nullptr;
     }
 
@@ -331,9 +346,6 @@ OGRPoint* tmGISDataVectorMYSQL::GetNextDataPointWithAttrib(long& oid, wxArrayStr
     for (unsigned int i = 2; i < iRows; i++) {
         values.Add(wxString(row[i], wxConvUTF8));
     }
-
-    OGRPoint* ppoint = (OGRPoint*)CreateDataBaseGeometry(row, row_length, 1);
-    oid = GetOid(row, 0);
     return ppoint;
 }
 
@@ -357,9 +369,15 @@ wxRealPoint* tmGISDataVectorMYSQL::GetNextDataPoint(long& oid, bool& isOver) {
         return nullptr;
     }
 
-    OGRPoint* pPoint = (OGRPoint*)CreateDataBaseGeometry(row, row_length, 1);
+    OGRPoint* pPoint = (OGRPoint*)CreateDataBaseGeometry(row, row_length, 1, wkbPoint);
     oid = GetOid(row, 0);
-    wxASSERT(pPoint);
+    if (pPoint == nullptr) {
+        // skip this point, isOver is still false
+        if (IsLoggingEnabled()) {
+            wxLogWarning(_("Point %ld is empty or corrupted, skipped."), oid);
+        }
+        return nullptr;
+    }
 
     wxRealPoint* pts = new wxRealPoint;
 
@@ -733,9 +751,12 @@ wxArrayLong* tmGISDataVectorMYSQL::SearchData(const tmRealRect& rect, int type) 
     wxArrayLong* myArray = new wxArrayLong();
     while (m_DB->DataBaseGetNextRowResult(row, row_size)) {
         OGRGeometry* ogrgeom = CreateDataBaseGeometry(row, row_size, 1);
+        if (ogrgeom == nullptr) {
+            continue;
+        }
         GEOSGeom geom = CreateGEOSGeometry(ogrgeom);
 
-        if (CheckGEOSIntersection(&grect, &geom)) myArray->Add(GetOid(row, 0));
+        if (geom != nullptr && CheckGEOSIntersection(&grect, &geom)) myArray->Add(GetOid(row, 0));
 
         // destroy geometry
         GEOSGeom_destroy(geom);
@@ -813,9 +834,12 @@ wxArrayLong* tmGISDataVectorMYSQL::SearchIntersectingGeometry(OGRGeometry* inter
     wxArrayLong* myArray = new wxArrayLong();
     while (m_DB->DataBaseGetNextRowResult(row, row_size)) {
         OGRGeometry* ogrgeom = CreateDataBaseGeometry(row, row_size, 1);
+        if (ogrgeom == nullptr) {
+            continue;
+        }
         GEOSGeom geom = CreateGEOSGeometry(ogrgeom);
 
-        if (CheckGEOSCrosses(&grect, &geom)) myArray->Add(GetOid(row, 0));
+        if (geom != nullptr && CheckGEOSCrosses(&grect, &geom)) myArray->Add(GetOid(row, 0));
 
         // destroy geometry
         GEOSGeom_destroy(geom);
@@ -880,6 +904,9 @@ bool tmGISDataVectorMYSQL::GetSnapCoord(const wxRealPoint& clickpt, double buffe
     unsigned int myPtsCount = snapppts.GetCount();
     while (m_DB->DataBaseGetNextRowResult(row, row_size)) {
         OGRGeometry* poGeometry = CreateDataBaseGeometry(row, row_size, 1);
+        if (poGeometry == nullptr) {
+            continue;
+        }
         if (poGeometry->Intersects(myBufferClick)) {
             if ((snaptype & tmSNAPPING_VERTEX) == tmSNAPPING_VERTEX) {
                 GetVertexIntersection(poGeometry, myBufferClick, snapppts);
@@ -944,6 +971,8 @@ OGRFeature* tmGISDataVectorMYSQL::GetFeatureByOID(long oid) {
         _T("OBJECT_ID = %ld;"),
         GetShortFileName().c_str(), oid);
     long myUnusedOid = 0;
+    MYSQL_ROW row;
+    tmArrayULong row_length;
     if (!m_DB->DataBaseQuery(sSentence)) {
         wxLogError(_T("Error getting geometry for oid = %ld"), oid);
         return nullptr;
@@ -953,8 +982,12 @@ OGRFeature* tmGISDataVectorMYSQL::GetFeatureByOID(long oid) {
         return nullptr;
     }
 
-    OGRGeometry* myGeom = GetNextDataLine(myUnusedOid);
-    wxASSERT(myGeom);
+    // any geometry type, this is used for lines and points
+    OGRGeometry* myGeom = _GetNextValidGeometry(row, row_length, myUnusedOid, wkbUnknown);
+    if (myGeom == nullptr) {
+        m_DB->DataBaseClearResults();
+        return nullptr;
+    }
     // create feature from geometry
     OGRFeatureDefn* myFeatDef = new OGRFeatureDefn(GetShortFileName().mb_str());
     OGRFieldDefn myFieldDef(wxString(_T("test")).mb_str(), OFTInteger);
@@ -1002,15 +1035,10 @@ OGRGeometry* tmGISDataVectorMYSQL::GetNextGeometry(bool restart, long& oid) {
         return nullptr;
     }
 
-    if (!m_DB->DataBaseGetNextRowResult(row, row_length)) {
-        m_DB->DataBaseClearResults();
+    OGRGeometry* myGeom = _GetNextValidGeometry(row, row_length, oid, wkbUnknown);
+    if (myGeom == nullptr) {
         oid = wxNOT_FOUND;
-        return nullptr;
     }
-
-    OGRGeometry* myGeom = CreateDataBaseGeometry(row, row_length, 1);
-    oid = GetOid(row, 0);
-    wxASSERT(myGeom);
     return myGeom;
 }
 
@@ -1119,6 +1147,9 @@ OGRGeometryCollection* tmGISDataVectorMYSQL::GetGeometryColByOID(wxArrayLong* OI
         if (!m_DB->DataBaseGetNextRowResult(row, row_length)) break;
 
         OGRGeometry* pGeom = CreateDataBaseGeometry(row, row_length, 1);
+        if (pGeom == nullptr) {
+            continue;
+        }
         myGeomCol->addGeometry(pGeom);
         OGRGeometryFactory::destroyGeometry(pGeom);
     }

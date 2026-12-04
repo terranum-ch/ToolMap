@@ -14,10 +14,12 @@
  *                                                                         *
  ***************************************************************************/
 
-#include "gtest/gtest.h"
+#include <cstdint>
+#include <vector>
 
-#include "test_param.h"
 #include "database_environnement.h"
+#include "gtest/gtest.h"
+#include "test_param.h"
 
 class TestDatabaseTM : public ::testing::Test {
   protected:
@@ -114,6 +116,75 @@ TEST_F(TestDatabaseTM, EditQueriesWithSpecialCharacters) {
     EXPECT_TRUE(m_db->TableExist(_T("prj_settings")));
 
     EXPECT_TRUE(m_db->DeleteQuery(myQid));
+}
+
+namespace {
+// geometry value as MySQL stores it: 4 bytes SRID + little endian WKB
+std::vector<char> MakeMySQLGeometry(uint32_t wkbType, uint32_t count, const std::vector<double>& coords) {
+    std::vector<char> buffer(4, 0);  // SRID
+    buffer.push_back(1);             // NDR (little endian)
+    auto append = [&buffer](const void* data, size_t size) {
+        const char* bytes = static_cast<const char*>(data);
+        buffer.insert(buffer.end(), bytes, bytes + size);
+    };
+    append(&wkbType, sizeof(wkbType));
+    if (wkbType != 1) {  // not a point: number of points
+        append(&count, sizeof(count));
+    }
+    for (double c : coords) {
+        append(&c, sizeof(c));
+    }
+    return buffer;
+}
+}  // namespace
+
+TEST_F(TestDatabaseTM, CreateGeometryFromMySQLValid) {
+    std::vector<char> myPoint = MakeMySQLGeometry(1, 0, {600000.0, 200000.0});
+    OGRGeometry* myGeom = DataBaseTM::CreateGeometryFromMySQL(myPoint.data(), myPoint.size());
+    ASSERT_NE(myGeom, nullptr);
+    EXPECT_EQ(wkbFlatten(myGeom->getGeometryType()), wkbPoint);
+    EXPECT_DOUBLE_EQ(myGeom->toPoint()->getX(), 600000.0);
+    OGRGeometryFactory::destroyGeometry(myGeom);
+
+    std::vector<char> myLine = MakeMySQLGeometry(2, 2, {0, 0, 10, 10});
+    myGeom = DataBaseTM::CreateGeometryFromMySQL(myLine.data(), myLine.size());
+    ASSERT_NE(myGeom, nullptr);
+    EXPECT_EQ(myGeom->toLineString()->getNumPoints(), 2);
+    OGRGeometryFactory::destroyGeometry(myGeom);
+}
+
+TEST_F(TestDatabaseTM, CreateGeometryFromMySQLInvalid) {
+    // NULL column and values too short to hold the SRID
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(nullptr, 0), nullptr);
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(nullptr, 25), nullptr);
+    const char mySrid[4] = {0, 0, 0, 0};
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(mySrid, 0), nullptr);
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(mySrid, 3), nullptr);
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(mySrid, 4), nullptr);
+
+    // truncated point
+    std::vector<char> myPoint = MakeMySQLGeometry(1, 0, {600000.0, 200000.0});
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(myPoint.data(), myPoint.size() - 1), nullptr);
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(myPoint.data(), 10), nullptr);
+
+    // unknown geometry type
+    std::vector<char> myUnknown = MakeMySQLGeometry(99, 0, {1.0, 2.0});
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(myUnknown.data(), myUnknown.size()), nullptr);
+
+    // line announcing far more points than the buffer holds
+    std::vector<char> myLine = MakeMySQLGeometry(2, 0x7FFFFFFF, {0, 0, 10, 10});
+    EXPECT_EQ(DataBaseTM::CreateGeometryFromMySQL(myLine.data(), myLine.size()), nullptr);
+}
+
+TEST_F(TestDatabaseTM, GeometryLoad) {
+    // older project version, opened anyway (as in TestDatabaseResults)
+    ASSERT_TRUE(m_db->OpenTMDatabase(g_TestPathPRJ + g_TestPrj_AdvAttribution));
+    OGRGeometry* myGeom = m_db->GeometryLoad(13, TOC_NAME_LINES);
+    ASSERT_NE(myGeom, nullptr);
+    EXPECT_EQ(wkbFlatten(myGeom->getGeometryType()), wkbLineString);
+    OGRGeometryFactory::destroyGeometry(myGeom);
+
+    EXPECT_EQ(m_db->GeometryLoad(999999, TOC_NAME_LINES), nullptr);
 }
 
 // paths come from the file system and may contain quotes or backslashes

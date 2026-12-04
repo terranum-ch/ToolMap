@@ -132,3 +132,21 @@ TEST_F(TestDatabaseResults, GetValueGeom) {
     wxLogMessage(_T("Returned line has %d vertex"), ((OGRLineString*)myGeom)->getNumPoints());
     OGRGeometryFactory::destroyGeometry(myGeom);
 }
+
+TEST_F(TestDatabaseResults, GetValueGeomInvalid) {
+    EXPECT_TRUE(m_db->DataBaseQuery(_T("SELECT 1, NULL, 'not a geometry', x'0102000000FFFFFF7F'")));
+    DataBaseResult myRes;
+    EXPECT_TRUE(m_db->DataBaseGetResults(&myRes));
+    EXPECT_TRUE(myRes.NextRow());
+
+    OGRGeometry* myGeom = nullptr;
+    EXPECT_FALSE(myRes.GetValue(1, &myGeom));  // NULL
+    EXPECT_EQ(myGeom, nullptr);
+    EXPECT_FALSE(myRes.GetValue(2, &myGeom));  // text
+    EXPECT_EQ(myGeom, nullptr);
+    EXPECT_FALSE(myRes.GetValue(3, &myGeom));  // line with 2^31 points and no data
+    EXPECT_EQ(myGeom, nullptr);
+    EXPECT_FALSE(myRes.GetValue(4, &myGeom));  // no such column
+    EXPECT_FALSE(myRes.GetValue(-1, &myGeom));
+    EXPECT_EQ(myGeom, nullptr);
+}

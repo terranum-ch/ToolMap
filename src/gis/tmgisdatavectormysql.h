@@ -52,7 +52,15 @@ class tmGISDataVectorMYSQL : public tmGISDataVector {
     bool CheckGeometryFields(const wxString& tablename);
 
     // gis database function
-    OGRGeometry* CreateDataBaseGeometry(MYSQL_ROW& row, const tmArrayULong& row_lengths, int geometry_col = 0);
+    // returns nullptr for NULL or corrupted geometries, or if the geometry isn't of the expected type
+    // (wkbUnknown accepts any type)
+    OGRGeometry* CreateDataBaseGeometry(MYSQL_ROW& row, const tmArrayULong& row_lengths, int geometry_col = 0,
+                                        OGRwkbGeometryType expected_type = wkbUnknown);
+
+    // reads rows until one holds a valid geometry (column 1, OID in column 0), skipping and logging
+    // broken ones. Returns nullptr and clears the results when no rows are left.
+    OGRGeometry* _GetNextValidGeometry(MYSQL_ROW& row, tmArrayULong& row_lengths, long& oid,
+                                       OGRwkbGeometryType expected_type);
 
     long GetOid(MYSQL_ROW& row, const int& col);
 
