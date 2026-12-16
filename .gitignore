@@ -16,3 +16,4 @@ cmake-build-*
 .DS_Store
 _local
 /doc/feature_new_toc/feature_new_toc.docx
+CMakeUserPresets.json

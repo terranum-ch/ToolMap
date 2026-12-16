@@ -1,111 +1,135 @@
-from conans import ConanFile, CMake
 import os
+
+from conan import ConanFile
+from conan.tools.cmake import CMake, CMakeDeps, CMakeToolchain
+from conan.tools.files import copy
+
+required_conan_version = ">=2.0"
 
 
 class Toolmap(ConanFile):
+    name = "toolmap"
     settings = "os", "compiler", "build_type", "arch"
-    requires = [
-        "wxwidgets/3.3.1@terranum-conan+wxwidgets/stable",
-        "mariadb/10.6.22@terranum-conan+mariadb/stable",
-        "gdal/3.10.3@terranum-conan+gdal/stable",
-        "wxpdfdocument/1.3.1@terranum-conan+wxpdfdocument/stable",
-        "libtiff/4.7.0",
-        # "libdeflate/1.19",
-        # "proj/9.3.1",
-        # "libjpeg/9e",
-        # "zlib/1.3",
-        # "expat/2.6.3", # resolve conflict between wxwidgets and gdal
-    ]
 
     options = {
         "unit_test": [True, False],
-        "code_coverage": [True, False]}
-
+        "code_coverage": [True, False],
+    }
     default_options = {
         "unit_test": False,
-        "code_coverage": False}
+        "code_coverage": False,
+    }
 
-    generators = "cmake", "gcc", "txt"
+    # The default options of the dependencies are kept on purpose: these are the
+    # configurations for which conancenter and the terranum-conan GitLab
+    # registries publish binaries (static libraries, Release).
 
     def requirements(self):
+        # wxpdfdocument asks for wxwidgets/3.3.3: force 3.3.4 for the whole graph.
+        self.requires("wxwidgets/3.3.4", force=True)
+        self.requires("mariadb-embedded/11.4.14@terranum-conan/stable")
+        self.requires("wxpdfdocument/1.4.0@terranum-conan/stable")
+        self.requires("gdal/3.13.3")
+        # GEOS and PROJ are also used directly: same versions as gdal/3.13.3.
+        self.requires("geos/3.12.0")
+        self.requires("proj/9.3.1")
+        # libcurl is used directly (update checker, crash report, WMS) and must
+        # be the one GDAL and wxWidgets use. Pinned to the version the
+        # conancenter binaries of gdal, proj and wxwidgets were built with.
+        self.requires("libcurl/8.23.0", force=True)
+        # wxWidgets (and glib on Linux) from conancenter are built with
+        # pcre2/10.42 while mariadb-embedded asks for pcre2/10.49: aligning on
+        # 10.42 keeps the conancenter binaries usable (only mariadb-embedded
+        # has to be built, until its recipe accepts pcre2/10.42).
+        self.requires("pcre2/10.42", override=True)
+        if self.settings.os == "Linux":
+            # Versions (and gtk recipe revision) used by the conancenter
+            # binaries of wxwidgets/3.3.4: newer ones would rebuild gtk and wx.
+            self.requires("gtk/3.24.51#aeb1ddb4060af7179dd61c5070d829a4", override=True)
+            self.requires("pango/1.57.0", override=True)
+            self.requires("wayland/1.24.0", override=True)
         if self.options.unit_test or self.options.code_coverage:
-            self.requires("gtest/1.15.0")
-        if self.settings.os == "Macos":
-            self.requires("json-c/0.17")    # building json-c/0.16 isn't working on latest OSX.
-        if self.settings.os == "Windows" or self.settings.os == "Macos":
-            self.requires("libpng/1.6.43")
+            self.requires("gtest/1.17.0")
 
     def configure(self):
         if self.options.code_coverage:
             self.options.unit_test = True
+        # Boost.Cobalt is enabled by default with C++20, but the conancenter
+        # binaries of boost (needed by arrow, needed by gdal) are built without.
+        self.options["boost"].without_cobalt = True
 
-        if self.settings.os == "Windows": # avoid linking issues
-            self.options["zlib"].shared = True
-            self.options["libjpeg"].shared = True
-        
-        self.options["gdal"].with_curl = True # for xml support
-        self.options["gdal"].shared = True
+    def layout(self):
+        # Same layout as with Conan 1: everything is built in <source>/bin and
+        # the executables and runtime files end up in <source>/bin/bin.
+        self.folders.build = "bin"
+        self.folders.generators = os.path.join("bin", "conan")
 
-        if self.settings.os == "Linux":
-            self.options["wxwidgets"].png = "system"
-            self.options['gdal'].with_png = False # to avoid static linking of libpng
+    def generate(self):
+        tc = CMakeToolchain(self)
+        tc.cache_variables["USE_UNITTEST"] = bool(self.options.unit_test)
+        tc.cache_variables["USE_CODECOV"] = bool(self.options.code_coverage)
+        tc.generate()
+        CMakeDeps(self).generate()
+        self._copy_runtime_files()
 
-    def imports(self):
-        # copy libraries
-        self.copy("*.dll", dst="bin", src="bin")  # From bin to bin
-        self.copy("*.dylib", dst="bin", src="lib")
-        if self.settings.os == "Linux":
-            self.copy("*.so*", dst="bin", src="lib")
+    def _copy_runtime_files(self):
+        """Replaces the Conan 1 imports(): copies the files needed at runtime
+        into the build folder (shared libraries, MariaDB error messages, PROJ
+        data, web layer definitions and SSL certificates)."""
+        bld = self.build_folder
+        is_macos = self.settings.os == "Macos"
+        bundle = os.path.join(bld, "bin", "ToolMap.app", "Contents")
 
-        # copy errmsg.sys on different places
-        if self.settings.os == "Windows" or self.settings.os == "Linux":
-            self.copy("errmsg.sys", dst="share/mysql", src="share/english")
-        if self.settings.os == "Macos":
-            self.copy("errmsg.sys", dst="bin/ToolMap.app/Contents/mysql", src="share/english")
+        # shared libraries (only if some dependencies are built as shared)
+        for dep in self.dependencies.host.values():
+            if not dep.options.get_safe("shared"):
+                continue
+            for bindir in dep.cpp_info.bindirs:
+                copy(self, "*.dll", bindir, os.path.join(bld, "bin"), keep_path=False)
+            for libdir in dep.cpp_info.libdirs:
+                copy(self, "*.dylib", libdir, os.path.join(bld, "bin"), keep_path=False)
+                if self.settings.os == "Linux":
+                    copy(self, "*.so*", libdir, os.path.join(bld, "bin"), keep_path=False)
+
+        # MariaDB error messages
+        mariadb = self.dependencies["mariadb-embedded"].package_folder
+        errmsg_src = os.path.join(mariadb, "share", "english")
+        if is_macos:
+            copy(self, "errmsg.sys", errmsg_src, os.path.join(bundle, "mysql"))
             if self.options.unit_test:
-                self.copy("errmsg.sys", dst="mysql", src="share/english")
-        if self.options.code_coverage:
-            self.copy("errmsg.sys", dst="share/mysql", src="share/english")
-
-        # copy proj library datum
-        if self.settings.os == "Windows" or self.settings.os == "Linux":
-            self.copy("*", dst="share/proj", src="res", root_package="proj")
-        # copy proj.db into the binary directory on Linux
-        if self.settings.os == "Linux":
-            self.copy("proj.db", dst="bin", src="res", root_package="proj")
-        if self.settings.os == "Macos":
-            self.copy("*", dst="bin/ToolMap.app/Contents/share/proj", src="res", root_package="proj")
-            if self.options.unit_test:
-                self.copy("*", dst="bin", src="res", root_package="proj")
-
-        # copy xml webfiles
-        _source_folder = os.path.join(os.getcwd(), "..")
-        if self.settings.os == "Macos":
-            self.copy("*.xml", dst="bin/ToolMap.app/Contents/share/toolmap",
-                      src=os.path.join(_source_folder, "resources", "web"))
+                copy(self, "errmsg.sys", errmsg_src, os.path.join(bld, "mysql"))
         else:
-            self.copy("*.xml", dst="share/toolmap",
-                      src=os.path.join(_source_folder, "resources", "web"))
+            copy(self, "errmsg.sys", errmsg_src, os.path.join(bld, "share", "mysql"))
 
-        # copy ssl certificates needed for web layers
-        if self.settings.os == "Windows" or self.settings.os == "Linux":
-            self.copy("*.pem", dst="share/certs", src=os.path.join(_source_folder, "resources", "certs"))
-        if self.settings.os == "Macos":
-            self.copy("*.pem", dst="bin/ToolMap.app/Contents/share/certs",
-                      src=os.path.join(_source_folder, "resources", "certs"))
+        # PROJ data (proj.db, ...)
+        proj_res = os.path.join(self.dependencies["proj"].package_folder, "res")
+        if is_macos:
+            copy(self, "*", proj_res, os.path.join(bundle, "share", "proj"))
             if self.options.unit_test:
-                self.copy("*.pem", dst="share/certs", src=os.path.join(_source_folder, "resources", "certs"))
+                copy(self, "*", proj_res, os.path.join(bld, "bin"))
+        else:
+            copy(self, "*", proj_res, os.path.join(bld, "share", "proj"))
+            if self.settings.os == "Linux":
+                copy(self, "proj.db", proj_res, os.path.join(bld, "bin"))
+
+        # web layer definitions and SSL certificates for the web layers
+        web = os.path.join(self.source_folder, "resources", "web")
+        certs = os.path.join(self.source_folder, "resources", "certs")
+        if is_macos:
+            copy(self, "*.xml", web, os.path.join(bundle, "share", "toolmap"))
+            copy(self, "*.pem", certs, os.path.join(bundle, "share", "certs"))
+            if self.options.unit_test:
+                copy(self, "*.pem", certs, os.path.join(bld, "share", "certs"))
+        else:
+            copy(self, "*.xml", web, os.path.join(bld, "share", "toolmap"))
+            copy(self, "*.pem", certs, os.path.join(bld, "share", "certs"))
 
     def build(self):
         cmake = CMake(self)
-        if self.options.unit_test:
-            cmake.definitions["USE_UNITTEST"] = "ON"
-        if self.options.code_coverage:
-            cmake.definitions["USE_UNITTEST"] = "ON"
-            cmake.definitions["USE_CODECOV"] = "ON"
-
         cmake.configure()
         cmake.build()
-
         if self.settings.os == "Macos":
-            cmake.install()
+            # fixup_bundle(): copies the dylibs into the application bundle. Not
+            # cmake.install(), whose --prefix would be the source folder: the
+            # prefix is set to the build folder in CMakeLists.txt.
+            self.run(f'cmake --install "{self.build_folder}"')

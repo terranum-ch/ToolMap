@@ -21,14 +21,34 @@ set(CMAKE_PROJECT_VERSION_MINOR ${${PROJECT_NAME}_MINOR_VERSION})
 set(CMAKE_PROJECT_VERSION_PATCH ${GIT_NUMBER})
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
-if (UNIX AND NOT APPLE)
-    find_package(PNG REQUIRED)
-    message(STATUS "PNG_LIBRARIES: ${PNG_LIBRARY}")
+# C++ standard: given by the Conan toolchain (compiler.cppstd), GDAL from
+# conancenter needs C++20.
+if (NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 20)
 endif ()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include(${CMAKE_BINARY_DIR}/conanbuildinfo.cmake)
-conan_basic_setup(KEEP_RPATHS)
-message(STATUS "Conan libs: ${CONAN_LIBS}")
+# Dependencies (Conan 2: CMakeDeps + CMakeToolchain, see conanfile.py)
+find_package(wxWidgets REQUIRED CONFIG)
+find_package(GDAL REQUIRED CONFIG)
+find_package(geos REQUIRED CONFIG)
+find_package(proj REQUIRED CONFIG)
+find_package(mariadb-embedded REQUIRED CONFIG)
+find_package(wxpdfdocument REQUIRED CONFIG)
+find_package(CURL REQUIRED CONFIG)
+
+# Executables in <build>/bin and libraries in <build>/lib (as with Conan 1),
+# also for the multi-config generators (Visual Studio).
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+foreach (OUTPUTCONFIG ${CMAKE_CONFIGURATION_TYPES})
+    string(TOUPPER ${OUTPUTCONFIG} OUTPUTCONFIG)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${OUTPUTCONFIG} ${CMAKE_BINARY_DIR}/bin)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${OUTPUTCONFIG} ${CMAKE_BINARY_DIR}/lib)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${OUTPUTCONFIG} ${CMAKE_BINARY_DIR}/lib)
+endforeach ()
+
 if (APPLE)
     set(CMAKE_INSTALL_RPATH "@executable_path")
 else()
@@ -108,10 +128,6 @@ INCLUDE("${PROJECT_SOURCE_DIR}/src/components/wxtreemultictrl/wxtreectrloptions.
 #INCLUDE_DIRECTORIES(plugins/lscrashreport/src)
 #ADD_SUBDIRECTORY(plugins/lscrashreport)
 
-if (UNIX AND NOT APPLE)
-    message(STATUS "PNG lib is : ${PNG_LIBRARY}")
-endif (UNIX AND NOT APPLE)
-
 # osx icon
 set(MACOSX_BUNDLE_ICON_FILE art/toolmap.icns)
 set(ICON_PATH "${CMAKE_SOURCE_DIR}/art/toolmap.icns")
@@ -119,12 +135,16 @@ set_source_files_properties(${ICON_PATH} PROPERTIES MACOSX_PACKAGE_LOCATION Reso
 
 # Create a library with all sources files mainly for unit testing
 ADD_LIBRARY("${CMAKE_PROJECT_NAME}_lib" STATIC ${SRC_FILES})
-target_link_libraries("${CMAKE_PROJECT_NAME}_lib" ${CONAN_LIBS})
-if (UNIX AND NOT APPLE)
-    target_link_libraries("${CMAKE_PROJECT_NAME}_lib" ${PNG_LIBRARY} xkbcommon fontconfig)
-endif (UNIX AND NOT APPLE)
+target_link_libraries("${CMAKE_PROJECT_NAME}_lib" PUBLIC
+        wxpdfdocument::wxpdfdocument
+        wxWidgets::wxWidgets
+        GDAL::GDAL
+        GEOS::geos_c
+        PROJ::proj
+        mariadb-embedded::mariadb-embedded
+        CURL::libcurl)
 if (WIN32)
-    target_link_libraries("${CMAKE_PROJECT_NAME}_lib" winhttp)
+    target_link_libraries("${CMAKE_PROJECT_NAME}_lib" PUBLIC winhttp)
 endif (WIN32)
 
 # Create the Toolmap binary
@@ -135,13 +155,6 @@ ADD_EXECUTABLE(${CMAKE_PROJECT_NAME}
         src/gui/resource.rc
 )
 TARGET_LINK_LIBRARIES(${CMAKE_PROJECT_NAME} ${CMAKE_PROJECT_NAME}_lib)
-if (UNIX AND NOT APPLE)
-    message(STATUS "PNG lib is : ${PNG_LIBRARY}")
-    target_link_libraries(${CMAKE_PROJECT_NAME} ${PNG_LIBRARY} xkbcommon fontconfig)
-endif (UNIX AND NOT APPLE)
-if (WIN32)
-    target_link_libraries(${CMAKE_PROJECT_NAME} winhttp)
-endif (WIN32)
 
 #IF (WIN32)
 #    SOURCE_GROUP(resource FILES src/resource.rc)
@@ -159,10 +172,6 @@ endif (WIN32)
 #        TARGET_LINK_LIBRARIES(${CMAKE_PROJECT_NAME} "${CMAKE_PROJECT_NAME}_lib" fontconfig)
 #    ENDIF (APPLE)
 #ENDIF (WIN32)
-
-if (UNIX)
-    add_definitions(-std=c++14)
-endif (UNIX)
 
 # IF (APPLE)
 # Copy plist to ToolMap (should be after add executable!
@@ -182,7 +191,7 @@ if (USE_CODECOV)
     setup_target_for_coverage_lcov(
             NAME code-coverage
             EXECUTABLE UnitTests
-            EXCLUDE "/usr/*" "test/*" "_deps/*" "bin/*" "*/lib/*" "*/include/*" "*/.conan/*" "${PROJECT_SOURCE_DIR}/test/src/*" "${CMAKE_BINARY_DIR}/_deps/*"
+            EXCLUDE "/usr/*" "test/*" "_deps/*" "bin/*" "*/lib/*" "*/include/*" "*/.conan/*" "*/.conan2/*" "${PROJECT_SOURCE_DIR}/test/src/*" "${CMAKE_BINARY_DIR}/_deps/*"
             DEPENDENCIES UnitTests)
 endif (USE_CODECOV)
 

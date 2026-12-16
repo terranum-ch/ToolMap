@@ -9,8 +9,8 @@ jobs:
   codecov:
     name: Code coverage
     
-    runs-on: ubuntu-22.04
-    # running on 24.04 leads to mismatch problem on gcov :  https://github.com/linux-test-project/lcov/issues/209
+    # gcc 13 is needed to use the conancenter binaries.
+    runs-on: ubuntu-24.04
 
     env:
       BUILD_TYPE: RelWithDebInfo
@@ -18,80 +18,49 @@ jobs:
       # tocken is needed for public repository,
       # see : https://docs.codecov.com/docs/codecov-uploader#supporting-token-less-uploads-for-forks-of-open-source-repos-using-codecov
       PROJ_LIB: ${{github.workspace}}/bin/share/proj
+      # the dependencies are taken in Release (conancenter binaries)
+      CONAN_ARGS: >-
+        -o &:code_coverage=True
+        -s build_type=Release -s &:build_type=RelWithDebInfo -s compiler.cppstd=gnu20
+        -c tools.system.package_manager:mode=install
+        -c tools.system.package_manager:sudo=True
 
     steps:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
-    - name: Set up Python 3.10
+    - name: Set up Python 3.12
       uses: actions/setup-python@v7
       with:
-        python-version: '3.10'
+        python-version: '3.12'
 
     - name: Cache Conan libs
       id: cache-conan
       uses: actions/cache@v6
       with:
-        path: /home/runner/.conan
-        key: conan-codecov
+        path: ~/.conan2/p
+        key: conan2-linux-${{ hashFiles('conanfile.py') }}
+        restore-keys: conan2-linux-
 
     - name: Install Conan
       run: |
         python -m pip install --upgrade pip
-        pip install wheel conan==1.*
-        
-        # gitlab support (wxwidgets, mysql, gdal)
-        conan remote add gitlab https://gitlab.com/api/v4/packages/conan --force
-        
-        # create default profile with libstdc++11
-        conan profile new default --detect --force
-        conan profile update settings.compiler.libcxx=libstdc++11 default
-        conan profile update conf.tools.system.package_manager:mode=install default
-        conan profile update conf.tools.system.package_manager:sudo=True default
+        pip install "conan>=2,<3"
+        conan profile detect --force
+        conan remote add gitlab-mariadb https://gitlab.com/api/v4/projects/33334856/packages/conan --force
+        conan remote add gitlab-wxpdfdocument https://gitlab.com/api/v4/projects/33297719/packages/conan --force
 
     - name: Install system libs
       run: |
         sudo apt-get update
-        
-        # lcov
         sudo apt-get install lcov
-        
-        # GTK 3.0 libraries & MySQL dependencies
-        sudo apt-get install libgtk-3-0 libgtk-3-dev
-        sudo apt-get install libgnutls30 libgnutls28-dev
-        sudo apt-get install libxcb-cursor0 libxcb-cursor-dev libxcb-render-util0-dev libxcb-xkb-dev libxcb-icccm4-dev
-        sudo apt-get install libxcb-image0-dev libxcb-keysyms1-dev libxcb-randr0-dev libxcb-shape0-dev libxcb-sync-dev
-        sudo apt-get install libxcb-xfixes0-dev libxcb-xinerama0-dev libxcb-dri3-dev libxcb-util-dev libxcb-render0-dev
-        sudo apt-get install libxcb-dri2-0-dev libxcb-present-dev libxcb-glx0-dev libxcb-composite0-dev libxcb-xv0-dev 
-        sudo apt-get install libxcb-xvmc0-dev libxcb-xinput-dev libxcb-ewmh-dev libxcb-xf86dri0-dev libxcb-xrm-dev
-        sudo apt-get install libxcb-record0-dev libxcb-xtest0-dev libxcb-res0-dev
-        sudo apt-get install libx11-xcb-dev libx11-dev libfontenc-dev libxaw7-dev libxmu-dev libxmuu-dev libxpm-dev 
-        sudo apt-get install libxres-dev libxss-dev libxv-dev libxvmc-dev libxxf86vm-dev libxt-dev libxtst-dev
-        sudo apt-get install libncurses5-dev libssl-dev  libice-dev 
-        sudo apt-get install libsm-dev libxau-dev libxcomposite-dev libxcursor-dev libxdamage-dev 
-        sudo apt-get install libxdmcp-dev libxext-dev libxfixes-dev libxft-dev libxi-dev libxinerama-dev
-        sudo apt-get install libxkbfile-dev libxrandr-dev libxrender-dev 
-        sudo apt-get install xtrans-dev xkb-data uuid-dev libwebkit2gtk-4.1-dev
-
-    # ensure that we have the latest version of mariadb, gdal, wxwidgets and wxpdfdocument
-    # and avoid mismatch problem with the cache.
-    - name: Remove our conan lib
-      run: |
-        conan remove mariadb/10.6.22 -f
-        conan remove gdal/3.10.3 -f
-        conan remove wxwidgets/3.2.8.1 -f
-        conan remove wxpdfdocument/1.3.1 -f
 
     - name: Install libraries
-      run: |
-        mkdir ${{github.workspace}}/bin
-        cd ${{github.workspace}}/bin
-        conan install .. -o code_coverage=True --build=gtk --build=missing
+      run: conan install . $CONAN_ARGS --build=missing --update
 
     - name: Configure
-      working-directory: ${{github.workspace}}/bin
-      run: cmake $GITHUB_WORKSPACE -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_CODECOV=1 -DUSE_UNITTEST=1
+      run: cmake -S . -B bin -DCMAKE_TOOLCHAIN_FILE=bin/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_CODECOV=1 -DUSE_UNITTEST=1
 
     - name: Build and run code coverage
       working-directory: ${{github.workspace}}/bin
@@ -99,7 +68,7 @@ jobs:
 
     - name: Preparing coverage data
       working-directory: ${{github.workspace}}/bin
-      run: lcov --directory . --capture --output-file coverage.info
+      run: lcov --directory . --capture --output-file coverage.info --ignore-errors mismatch
 
     - name: Display code coverage report
       working-directory: ${{github.workspace}}/bin
