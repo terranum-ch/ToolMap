@@ -62,11 +62,11 @@ wxString tmAboutDLG::GetComponentsVersion() {
     myVersion << "OpenMP: " << _OPENMP << "\n";
 #endif
 
-    myVersion << _("Gdal: ") << GDAL_RELEASE_NAME << "\n";
-    myVersion << _("Geos: ") << GEOS_VERSION << "\n";
-    myVersion << _("Proj: ") << PROJ_VERSION_MAJOR << "." << PROJ_VERSION_MINOR << "." << PROJ_VERSION_PATCH << "\n";
+    myVersion << _("GDAL: ") << GDAL_RELEASE_NAME << "\n";
+    myVersion << _("GEOS: ") << GEOS_VERSION << "\n";
+    myVersion << _("PROJ: ") << PROJ_VERSION_MAJOR << "." << PROJ_VERSION_MINOR << "." << PROJ_VERSION_PATCH << "\n";
     myVersion << _("Libcurl: ") << LIBCURL_VERSION << "\n";
-    myVersion << _("MySQL: ") << mysql_get_client_info() << "\n";
+    myVersion << _("MariaDB: ") << mysql_get_client_info() << "\n";
     myVersion << PDFDOC_VERSION_STRING << "\n";
     myVersion << wxGetOsDescription();
     return myVersion;
@@ -153,6 +153,13 @@ void tmAboutDLG::CreateControls(wxWindow* parent) {
     mySize++;
 #endif
     m_staticText22->SetFont(wxFontInfo(mySize - 1));
+    // With wxALIGN_CENTRE, wxWidgets 3.3 on macOS reports a best width of ~20000 px for a
+    // multi-line wxStaticText: size the control from the text extent instead.
+    {
+        wxClientDC myDC(m_staticText22);
+        myDC.SetFont(m_staticText22->GetFont());
+        m_staticText22->SetInitialSize(myDC.GetMultiLineTextExtent(myLicenceTxt));
+    }
 
     bSizer40->Add(m_staticText22, 0, wxALL, 5);
 
