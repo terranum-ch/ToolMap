@@ -49,7 +49,7 @@ class Toolmap(ConanFile):
             self.requires("pango/1.57.0", override=True)
             self.requires("wayland/1.24.0", override=True)
         if self.options.unit_test or self.options.code_coverage:
-            self.requires("gtest/1.17.0")
+            self.requires("gtest/1.18.0")
 
     def configure(self):
         if self.options.code_coverage:
