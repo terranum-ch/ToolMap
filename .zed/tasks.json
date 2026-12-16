@@ -10,28 +10,32 @@
     "cwd": "$ZED_WORKTREE_ROOT",
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Release: build",
     "command": "cmake --build cmake-build-release --parallel",
     "cwd": "$ZED_WORKTREE_ROOT",
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Release: run unit tests",
     "command": "cmake --build ../../cmake-build-release --parallel --target UnitTests && PROJ_LIB=$PWD ./UnitTests",
     "cwd": "$ZED_WORKTREE_ROOT/cmake-build-release/bin",
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Release: run ToolMap",
     "command": "cmake --build ../../cmake-build-release --parallel --target ToolMap && ./ToolMap.app/Contents/MacOS/ToolMap",
     "cwd": "$ZED_WORKTREE_ROOT/cmake-build-release/bin",
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Debug: conan install + configure",
@@ -39,27 +43,31 @@
     "cwd": "$ZED_WORKTREE_ROOT",
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Debug: build",
     "command": "cmake --build cmake-build-debug --parallel",
     "cwd": "$ZED_WORKTREE_ROOT",
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Debug: run unit tests",
     "command": "cmake --build ../../cmake-build-debug --parallel --target UnitTests && PROJ_LIB=$PWD ./UnitTests",
     "cwd": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin",
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   },
   {
     "label": "Debug: run ToolMap",
     "command": "cmake --build ../../cmake-build-debug --parallel --target ToolMap && ./ToolMap.app/Contents/MacOS/ToolMap",
     "cwd": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin",
     "allow_concurrent_runs": false,
-    "reveal": "always"
+    "reveal": "always",
+    "save": "all"
   }
 ]

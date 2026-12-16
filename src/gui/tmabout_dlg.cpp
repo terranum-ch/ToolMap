@@ -26,6 +26,7 @@
 #include "mysql.h"
 #include "proj.h"
 #include "version.h"
+#include "wx/pdfdoc_version.h"
 
 BEGIN_EVENT_TABLE(tmAboutDLG, wxDialog)
 EVT_BUTTON(ID_ABOUT_BTN, tmAboutDLG::OnButton)
@@ -66,6 +67,7 @@ wxString tmAboutDLG::GetComponentsVersion() {
     myVersion << _("Proj: ") << PROJ_VERSION_MAJOR << "." << PROJ_VERSION_MINOR << "." << PROJ_VERSION_PATCH << "\n";
     myVersion << _("Libcurl: ") << LIBCURL_VERSION << "\n";
     myVersion << _("MySQL: ") << mysql_get_client_info() << "\n";
+    myVersion << PDFDOC_VERSION_STRING << "\n";
     myVersion << wxGetOsDescription();
     return myVersion;
 }

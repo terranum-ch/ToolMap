@@ -28,7 +28,7 @@ class Toolmap(ConanFile):
         # wxpdfdocument asks for wxwidgets/3.3.3: force 3.3.4 for the whole graph.
         self.requires("wxwidgets/3.3.4", force=True)
         self.requires("mariadb-embedded/11.4.14@terranum-conan/stable")
-        self.requires("wxpdfdocument/1.4.0@terranum-conan/stable")
+        self.requires("wxpdfdocument/1.5.0@terranum-conan/stable")
         self.requires("gdal/3.13.3")
         # GEOS and PROJ are also used directly: same versions as gdal/3.13.3.
         self.requires("geos/3.12.0")
