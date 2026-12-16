@@ -17,7 +17,7 @@ jobs:
       CODECOV_TOKEN: 9c75edd2-e08d-48ce-a919-5ee804875918
       # tocken is needed for public repository,
       # see : https://docs.codecov.com/docs/codecov-uploader#supporting-token-less-uploads-for-forks-of-open-source-repos-using-codecov
-      PROJ_LIB: ${{github.workspace}}/bin/share/proj
+      PROJ_LIB: ${{github.workspace}}/cmake-build-relwithdebinfo/share/proj
       # the dependencies are taken in Release (conancenter binaries)
       CONAN_ARGS: >-
         -o &:code_coverage=True
@@ -60,22 +60,22 @@ jobs:
       run: conan install . $CONAN_ARGS --build=missing --update
 
     - name: Configure
-      run: cmake -S . -B bin -DCMAKE_TOOLCHAIN_FILE=bin/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_CODECOV=1 -DUSE_UNITTEST=1
+      run: cmake -S . -B cmake-build-relwithdebinfo -DCMAKE_TOOLCHAIN_FILE=cmake-build-relwithdebinfo/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_CODECOV=1 -DUSE_UNITTEST=1
 
     - name: Build and run code coverage
-      working-directory: ${{github.workspace}}/bin
+      working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo
       run: cmake --build . --config ${{env.BUILD_TYPE}} --target code-coverage
 
     - name: Preparing coverage data
-      working-directory: ${{github.workspace}}/bin
+      working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo
       run: lcov --directory . --capture --output-file coverage.info --ignore-errors mismatch
 
     - name: Display code coverage report
-      working-directory: ${{github.workspace}}/bin
+      working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo
       run: lcov --list coverage.info
 
     - uses: codecov/codecov-action@v7
       with:
-        files: ${{github.workspace}}/bin/coverage.info
+        files: ${{github.workspace}}/cmake-build-relwithdebinfo/coverage.info
         fail_ci_if_error: true
         verbose: true

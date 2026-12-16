@@ -59,10 +59,12 @@ class Toolmap(ConanFile):
         self.options["boost"].without_cobalt = True
 
     def layout(self):
-        # Same layout as with Conan 1: everything is built in <source>/bin and
-        # the executables and runtime files end up in <source>/bin/bin.
-        self.folders.build = "bin"
-        self.folders.generators = os.path.join("bin", "conan")
+        # One build folder per configuration (CLion convention):
+        # cmake-build-release, cmake-build-debug, cmake-build-relwithdebinfo...
+        # The executables and runtime files end up in <build folder>/bin.
+        build = f"cmake-build-{str(self.settings.build_type).lower()}"
+        self.folders.build = build
+        self.folders.generators = os.path.join(build, "conan")
 
     def generate(self):
         tc = CMakeToolchain(self)

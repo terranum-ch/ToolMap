@@ -10,7 +10,7 @@ jobs:
 
     env:
       BUILD_TYPE: Release
-      PROJ_LIB: ${{github.workspace}}/bin/share/proj
+      PROJ_LIB: ${{github.workspace}}/cmake-build-release/share/proj
       # gcc 13 and C++20: the configuration of the conancenter binaries (GDAL needs C++20)
       CONAN_ARGS: >-
         -o &:unit_test=True
@@ -51,5 +51,5 @@ jobs:
       run: conan build . $CONAN_ARGS
 
     - name: Run tests
-      working-directory: ${{github.workspace}}/bin/bin
+      working-directory: ${{github.workspace}}/cmake-build-release/bin
       run: ./UnitTests

@@ -13,7 +13,7 @@ jobs:
 
     env:
       BUILD_TYPE: RelWithDebInfo
-      PROJ_LIB: ${{github.workspace}}/bin/share/proj
+      PROJ_LIB: ${{github.workspace}}/cmake-build-relwithdebinfo/share/proj
       # the dependencies are taken in Release (conancenter binaries)
       CONAN_ARGS: >-
         -o &:unit_test=True
@@ -51,11 +51,11 @@ jobs:
       run: conan install . $CONAN_ARGS --build=missing --update
 
     - name: Configure
-      run: cmake -S . -B bin -DCMAKE_TOOLCHAIN_FILE=bin/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_UNITTEST=1
+      run: cmake -S . -B cmake-build-relwithdebinfo -DCMAKE_TOOLCHAIN_FILE=cmake-build-relwithdebinfo/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_UNITTEST=1
 
     - uses: vapier/coverity-scan-action@v1
       with:
         email: ${{ secrets.COVERITY_SCAN_EMAIL }}
         token: ${{ secrets.COVERITY_SCAN_TOKEN }}
-        working-directory: ${{github.workspace}}/bin
+        working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo
         command: make -j $(nproc)
