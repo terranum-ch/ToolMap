@@ -1,0 +1,33 @@
+// ToolMap debug configurations for Zed (debugger: CodeLLDB).
+// Needs a configured Debug build: run the "Debug: conan install + configure" task first.
+// The build step compiles the target before each debug session.
+[
+  {
+    "label": "Debug: ToolMap",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin/ToolMap.app/Contents/MacOS/ToolMap",
+    "cwd": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin",
+    "build": {
+      "command": "cmake",
+      "args": ["--build", "cmake-build-debug", "--parallel", "--target", "ToolMap"],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug: UnitTests",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin/UnitTests",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin",
+    "env": {
+      "PROJ_LIB": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin"
+    },
+    "build": {
+      "command": "cmake",
+      "args": ["--build", "cmake-build-debug", "--parallel", "--target", "UnitTests"],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  }
+]
