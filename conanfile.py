@@ -57,6 +57,13 @@ class Toolmap(ConanFile):
         # Boost.Cobalt is enabled by default with C++20, but the conancenter
         # binaries of boost (needed by arrow, needed by gdal) are built without.
         self.options["boost"].without_cobalt = True
+        if self.settings.os == "Linux":
+            # gdal (zarr v3 codec) and libblkid (from libmount, used by glib)
+            # both define a global `crc32c` symbol: linking both as static
+            # libraries fails with "multiple definition of `crc32c'". The
+            # shared libblkid/libmount export only their blkid_*/mnt_* API, and
+            # conancenter publishes this binary without changing glib's id.
+            self.options["libmount"].shared = True
 
     def layout(self):
         # One build folder per configuration (CLion convention):

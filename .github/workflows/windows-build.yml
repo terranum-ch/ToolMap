@@ -13,16 +13,25 @@ jobs:
   build:
     name: Windows build
     
-    runs-on: windows-2022
+    runs-on: windows-2025
+
+    defaults:
+      run:
+        # Not PowerShell: it splits "-DCMAKE_TOOLCHAIN_FILE=.../conan_toolchain.cmake"
+        # at the dot and cmake gets ".cmake" as a separate argument.
+        shell: bash
 
     env:
       BUILD_TYPE: RelWithDebInfo
       PROJ_LIB: ${{github.workspace}}/cmake-build-relwithdebinfo/share/proj
-      # msvc 194 and C++20: the configuration of the conancenter binaries (GDAL
-      # needs C++20). The dependencies are taken in Release.
+      # msvc 194 (v143 toolset) and C++20: the configuration of the conancenter
+      # binaries (GDAL needs C++20). windows-2025 may ship VS 2026 (msvc 195),
+      # whose binaries are not on conancenter: compiler.version is forced to
+      # 194 in both contexts. The dependencies are taken in Release.
       CONAN_ARGS: >-
         -o &:unit_test=True
         -s build_type=Release -s &:build_type=RelWithDebInfo -s compiler.cppstd=20
+        -s:a compiler.version=194
 
     steps:
     - uses: actions/checkout@v7
@@ -39,20 +48,61 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ~/.conan2/p
-        key: conan2-windows-${{ hashFiles('conanfile.py') }}
-        restore-keys: conan2-windows-
+        key: conan2-windows-2025-msvc194-${{ hashFiles('conanfile.py') }}
+        restore-keys: conan2-windows-2025-msvc194-
 
     - name: Install conan
-      shell: bash
       run: |
         python -m pip install --upgrade pip
-        pip install "conan>=2,<3"
+        # CMake >= 4.2 knows the "Visual Studio 18 2026" generator (see below).
+        pip install "conan>=2,<3" "cmake>=4.2,<5"
+        cmake --version
         conan profile detect --force
         conan remote add gitlab-mariadb https://gitlab.com/api/v4/projects/33334856/packages/conan --force
         conan remote add gitlab-wxpdfdocument https://gitlab.com/api/v4/projects/33297719/packages/conan --force
 
+    - name: Select Visual Studio for the v143 toolset (msvc 194)
+      run: |
+        # windows-2025 images ship either VS 2022, or VS 2026 with the v143
+        # toolset installed as a side-by-side component.
+        VSWHERE="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+        "$VSWHERE" -products '*' -format text | grep -E '^(displayName|installationVersion|installationPath)'
+        VS17="$("$VSWHERE" -products '*' -version '[17.0,18.0)' -latest -property installationPath)"
+        VS18="$("$VSWHERE" -products '*' -version '[18.0,19.0)' -latest -property installationPath)"
+        if [ -n "$VS17" ]; then
+          echo "Using Visual Studio 2022: $VS17"
+          GENERATOR="Visual Studio 17 2022"
+        elif [ -n "$VS18" ]; then
+          echo "Using Visual Studio 2026 with the v143 toolset: $VS18"
+          ls -d "$(cygpath -u "$VS18")"/VC/Tools/MSVC/14.4* \
+            || { echo "::error::v143 toolset (MSVC 14.4x) not installed in Visual Studio 2026"; exit 1; }
+          # Conan picks VS 2022 for msvc 194: vs_version=18 points vcvars
+          # (-vcvars_ver=14.4) and the generator to VS 2026, the toolset stays
+          # v143 (from compiler.version).
+          GLOBAL_CONF="$(cygpath -u "$(conan config home)")/global.conf"
+          echo "tools.microsoft.msbuild:vs_version=18" >> "$GLOBAL_CONF"
+          cat "$GLOBAL_CONF"
+          GENERATOR="Visual Studio 18 2026"
+        else
+          echo "::error::Neither Visual Studio 2022 nor 2026 found"; exit 1
+        fi
+        # Read by cmake in the Configure step (cmake is called directly, not
+        # through the Conan presets).
+        echo "CMAKE_GENERATOR=$GENERATOR" >> "$GITHUB_ENV"
+        echo "CMAKE_GENERATOR_TOOLSET=v143" >> "$GITHUB_ENV"
+
+    - name: Install WiX Toolset v3 (CPack WIX generator) if missing
+      run: |
+        if command -v candle >/dev/null 2>&1; then
+          echo "WiX found: $(command -v candle)"
+        else
+          choco install wixtoolset --no-progress -y
+          WIXBIN="$(ls -d "/c/Program Files (x86)"/WiX\ Toolset\ v3*/bin | tail -n 1)"
+          echo "WiX installed in $WIXBIN"
+          cygpath -w "$WIXBIN" >> "$GITHUB_PATH"
+        fi
+
     - name: Install libraries
-      shell: bash
       run: conan install . $CONAN_ARGS --build=missing --update
 
     - name: Configure
@@ -64,13 +114,15 @@ jobs:
 
     - name: Run tests
       working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo/bin
-      run: .\UnitTests
+      run: ./UnitTests.exe
 
     - name: CPack
       working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo
       run: |
-        cpack -C ${{env.BUILD_TYPE}} -G ZIP
-        cpack -C ${{env.BUILD_TYPE}} -G WIX
+        # cpack next to cmake: Chocolatey also puts a "cpack" in the PATH.
+        CPACK="$(dirname "$(command -v cmake)")/cpack"
+        "$CPACK" -C ${{env.BUILD_TYPE}} -G ZIP
+        "$CPACK" -C ${{env.BUILD_TYPE}} -G WIX
 
     - name: Upload
       uses: actions/upload-artifact@v7
