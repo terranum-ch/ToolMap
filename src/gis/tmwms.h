@@ -32,7 +32,7 @@ class tmWMSBrowser {
 
     wxString GetWMSUrl() const {return m_wms_url;}
     wxString GetWMSCapabilitiesURL(const wxString & lang = wxEmptyString) const {
-        return m_wms_url + "&REQUEST=GetCapabilities" + (lang.IsEmpty() ? "" : "&lang=" + lang);
+        return m_wms_url + "&REQUEST=GetCapabilities" + (lang.IsEmpty() ? wxString() : "&lang=" + lang);
     }
 };
 
