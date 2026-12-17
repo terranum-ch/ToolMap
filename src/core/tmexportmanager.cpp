@@ -1008,6 +1008,23 @@ void tmExportSelected_DLG::_CreateControls(const wxArrayString& layers) {
 
     bSizer4->Add(sbSizer2, 0, wxALL, 5);
 
+    wxStaticBoxSizer* sbSizer4;
+	sbSizer4 = new wxStaticBoxSizer( new wxStaticBox( this, wxID_ANY, _("Layers prefix") ), wxVERTICAL );
+
+	m_ctrl_prefix_txt = new wxTextCtrl( sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+	#ifdef __WXGTK__
+	if ( !m_ctrl_prefix_txt->HasFlag( wxTE_MULTILINE ) )
+	{
+	m_ctrl_prefix_txt->SetMaxLength( 50 );
+	}
+	#else
+	m_ctrl_prefix_txt->SetMaxLength( 50 );
+	#endif
+	m_ctrl_prefix_txt->SetValue(myConfig->Read("layers_prefix", ""));
+	sbSizer4->Add( m_ctrl_prefix_txt, 0, wxALL|wxEXPAND, 5 );
+
+	bSizer4->Add( sbSizer4, 0, wxEXPAND|wxALL, 5 );
+
     wxStaticBoxSizer* sbSizer3;
     sbSizer3 = new wxStaticBoxSizer(new wxStaticBox(this, wxID_ANY, _("Attributs (Ennumeration)")), wxVERTICAL);
 
