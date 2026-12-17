@@ -170,6 +170,8 @@ class tmExportSelected_DLG : public wxDialog {
     bool UseFastExport();
 
     bool DoExportAttributeCode();
+
+    wxString GetLayersPrefix();
 };
 
 #endif

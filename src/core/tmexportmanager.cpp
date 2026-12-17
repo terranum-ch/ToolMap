@@ -167,6 +167,14 @@ bool tmExportManager::ExportSelected(PrjDefMemManage* localprojdef, tmLayerManag
 
     _CorrectIntegrity(myLayers);
 
+    // add prefix to the exported layer names (myLayers is a copy of the project definition)
+    wxString myPrefix = myEDlg.GetLayersPrefix();
+    if (!myPrefix.IsEmpty()) {
+        for (unsigned int i = 0; i < myLayers->GetCount(); i++) {
+            myLayers->Item(i)->m_LayerName.Prepend(myPrefix);
+        }
+    }
+
     if (!ExportLayers(myLayers)) {
         return false;
     }
@@ -179,7 +187,7 @@ bool tmExportManager::ExportSelected(PrjDefMemManage* localprojdef, tmLayerManag
     for (unsigned int i = 0; i < myLayers->GetCount(); i++) {
         wxFileName myFileName(m_ExportPath.GetPathWithSep(), myLayers->Item(i)->m_LayerName, myExportExtension);
         if (myFileName.FileExists()) {
-            layermanager->OpenLayer(myFileName, myEDlg.DoLayerReplace(), myOriginalLayerNames[i]);
+            layermanager->OpenLayer(myFileName, myEDlg.DoLayerReplace(), myPrefix + myOriginalLayerNames[i]);
         }
     }
     layermanager->ReloadProjectLayers(false, false);
@@ -1009,21 +1017,21 @@ void tmExportSelected_DLG::_CreateControls(const wxArrayString& layers) {
     bSizer4->Add(sbSizer2, 0, wxALL, 5);
 
     wxStaticBoxSizer* sbSizer4;
-	sbSizer4 = new wxStaticBoxSizer( new wxStaticBox( this, wxID_ANY, _("Layers prefix") ), wxVERTICAL );
+    sbSizer4 = new wxStaticBoxSizer(new wxStaticBox(this, wxID_ANY, _("Layers prefix")), wxVERTICAL);
 
-	m_ctrl_prefix_txt = new wxTextCtrl( sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
-	#ifdef __WXGTK__
-	if ( !m_ctrl_prefix_txt->HasFlag( wxTE_MULTILINE ) )
-	{
-	m_ctrl_prefix_txt->SetMaxLength( 50 );
-	}
-	#else
-	m_ctrl_prefix_txt->SetMaxLength( 50 );
-	#endif
-	m_ctrl_prefix_txt->SetValue(myConfig->Read("layers_prefix", ""));
-	sbSizer4->Add( m_ctrl_prefix_txt, 0, wxALL|wxEXPAND, 5 );
+    m_ctrl_prefix_txt = new wxTextCtrl(sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition,
+                                       wxDefaultSize, 0);
+#ifdef __WXGTK__
+    if (!m_ctrl_prefix_txt->HasFlag(wxTE_MULTILINE)) {
+        m_ctrl_prefix_txt->SetMaxLength(50);
+    }
+#else
+    m_ctrl_prefix_txt->SetMaxLength(50);
+#endif
+    m_ctrl_prefix_txt->SetValue(myConfig->Read("layers_prefix", ""));
+    sbSizer4->Add(m_ctrl_prefix_txt, 0, wxALL | wxEXPAND, 5);
 
-	bSizer4->Add( sbSizer4, 0, wxEXPAND|wxALL, 5 );
+    bSizer4->Add(sbSizer4, 0, wxEXPAND | wxALL, 5);
 
     wxStaticBoxSizer* sbSizer3;
     sbSizer3 = new wxStaticBoxSizer(new wxStaticBox(this, wxID_ANY, _("Attributs (Ennumeration)")), wxVERTICAL);
@@ -1093,6 +1101,7 @@ tmExportSelected_DLG::~tmExportSelected_DLG() {
     myConfig->Write("use_fast_polygon", m_FastPolyExportCtrl->GetValue());
     myConfig->Write("export_empty_layers", m_ExportEmptyLayersCtrl->GetValue());
     myConfig->Write("export_description", m_ExportAttribDescCtrl->GetValue());
+    myConfig->Write("layers_prefix", m_ctrl_prefix_txt->GetValue());
     myConfig->SetPath("..");
 }
 
@@ -1128,4 +1137,21 @@ bool tmExportSelected_DLG::UseFastExport() {
 
 bool tmExportSelected_DLG::DoExportAttributeCode() {
     return m_ExportAttribCodeCtrl->GetValue();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+/// @brief Prefix to add to the exported layer names
+/// Leading and trailing spaces are removed and characters forbidden in file names are replaced by
+/// '_'. An empty string means no prefix.
+////////////////////////////////////////////////////////////////////////////////////////////////////
+wxString tmExportSelected_DLG::GetLayersPrefix() {
+    wxString myPrefix = m_ctrl_prefix_txt->GetValue();
+    myPrefix.Trim(true).Trim(false);
+    wxString myForbiddenChars = wxFileName::GetForbiddenChars() + wxFileName::GetPathSeparators();
+    for (wxString::iterator it = myPrefix.begin(); it != myPrefix.end(); ++it) {
+        if (myForbiddenChars.Find(*it) != wxNOT_FOUND) {
+            *it = '_';
+        }
+    }
+    return myPrefix;
 }
