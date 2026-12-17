@@ -83,6 +83,8 @@ jobs:
           echo "tools.microsoft.msbuild:vs_version=18" >> "$GLOBAL_CONF"
           cat "$GLOBAL_CONF"
           GENERATOR="Visual Studio 18 2026"
+          # Read by the ATL step below.
+          echo "VS18_PATH=$VS18" >> "$GITHUB_ENV"
         else
           echo "::error::Neither Visual Studio 2022 nor 2026 found"; exit 1
         fi
@@ -90,6 +92,30 @@ jobs:
         # through the Conan presets).
         echo "CMAKE_GENERATOR=$GENERATOR" >> "$GITHUB_ENV"
         echo "CMAKE_GENERATOR_TOOLSET=v143" >> "$GITHUB_ENV"
+
+    - name: Install ATL for the v143 toolset in Visual Studio 2026 if missing
+      if: env.VS18_PATH != ''
+      shell: pwsh
+      run: |
+        # Prebuilt conancenter libraries (built with VS 2022) ask for atls.lib
+        # (/DEFAULTLIB), but the VS 2026 image installs the v143 toolset without
+        # its ATL component: LNK1104 "cannot open file 'atls.lib'".
+        $atls = Get-ChildItem "$env:VS18_PATH\VC\Tools\MSVC\14.4*\atlmfc\lib\x64\atls.lib" -ErrorAction SilentlyContinue
+        if ($atls) { Write-Host "ATL found: $($atls.FullName)"; exit 0 }
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -products '*' -version '[18.0,19.0)' -latest -include packages -format json | ConvertFrom-Json
+        # e.g. Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 -> ...14.44.17.14.ATL
+        $tools = $vs[0].packages.id | Where-Object { $_ -match '^Microsoft\.VisualStudio\.Component\.VC\.14\.4\d\.\d+\.\d+\.x86\.x64$' } | Sort-Object | Select-Object -Last 1
+        if (-not $tools) { Write-Host "::error::v143 toolset component not found in Visual Studio 2026"; exit 1 }
+        $atl = $tools -replace '\.x86\.x64$', '.ATL'
+        Write-Host "Installing $atl"
+        $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+        $p = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList `
+          "modify --installPath `"$env:VS18_PATH`" --add $atl --quiet --norestart --nocache"
+        Write-Host "vs_installer exit code: $($p.ExitCode)"
+        $atls = Get-ChildItem "$env:VS18_PATH\VC\Tools\MSVC\14.4*\atlmfc\lib\x64\atls.lib" -ErrorAction SilentlyContinue
+        if (-not $atls) { Write-Host "::error::atls.lib still missing after installing $atl"; exit 1 }
+        Write-Host "ATL installed: $($atls.FullName)"
 
     - name: Install WiX Toolset v3 (CPack WIX generator) if missing
       run: |
