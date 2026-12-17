@@ -1873,7 +1873,9 @@ void ToolMapFrame::OnUpdateMenuShowLog(wxUpdateUIEvent &event) {
 
 void ToolMapFrame::OnUpdateMenuShowInfo(wxUpdateUIEvent &event) {
     wxWindow *myInfoWnd = wxWindow::FindWindowById(ID_INFORMATION_DLG);
-    if (myInfoWnd != nullptr) {
+    // ID_MENU_INFO_WINDOW is shared by a checkable menu item and a normal (non-checkable) toolbar tool:
+    // wxWidgets 3.3 asserts if Check() is called for the non-checkable one.
+    if (myInfoWnd != nullptr && event.IsCheckable()) {
         event.Check(myInfoWnd->IsShown());
     }
 }
