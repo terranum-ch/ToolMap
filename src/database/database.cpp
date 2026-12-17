@@ -140,15 +140,46 @@ bool DataBase::DBLibraryInit(const wxString& datadir) {
     m_MySQL = mysql_init(nullptr);
     mysql_options(m_MySQL, MYSQL_OPT_USE_EMBEDDED_CONNECTION, nullptr);
     mysql_options(m_MySQL, MYSQL_SET_CHARSET_NAME, "utf8");
+    wxFileName myLibraryDataDir(myValidPath);
+    myLibraryDataDir.Normalize(wxPATH_NORM_DOTS | wxPATH_NORM_ABSOLUTE);
+    m_LibraryDataDir = myLibraryDataDir.GetPath(wxPATH_GET_VOLUME, wxPATH_NATIVE);
     return true;
 }
 
 void DataBase::DBLibraryEnd() {
+    if (DBResultsNotNull()) DataBaseClearResults();
+
     m_DBName = wxEmptyString;
     m_DBPath = wxEmptyString;
+    m_LibraryDataDir = wxEmptyString;
+    m_IsDatabaseOpened = false;
+    m_IsDatabaseConnected = false;
 
     mysql_close(m_MySQL);
+    m_MySQL = nullptr;
     mysql_library_end();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+/// @brief Start the embedded server for datadir
+/// The datadir of the embedded server is set at mysql_library_init() only. If the library was
+/// already started with another datadir, the server is stopped and started again (needs the
+/// patched mariadb-embedded that supports mysql_library_end() / mysql_library_init() cycles).
+////////////////////////////////////////////////////////////////////////////////////////////////////
+bool DataBase::DBLibraryStart(const wxString& datadir) {
+    if (m_IsLibraryStarted) {
+        wxFileName myActualPath(datadir, "");
+        myActualPath.Normalize(wxPATH_NORM_DOTS | wxPATH_NORM_ABSOLUTE);
+        if (myActualPath.SameAs(wxFileName(m_LibraryDataDir, ""))) {
+            return true;
+        }
+        wxLogDebug("Restarting the database library: '%s' -> '%s'", m_LibraryDataDir, myActualPath.GetPath());
+        DBLibraryEnd();
+        m_IsLibraryStarted = false;
+    }
+
+    m_IsLibraryStarted = DBLibraryInit(datadir);
+    return m_IsLibraryStarted;
 }
 
 wxString DataBase::DataBaseGetLastError() {
@@ -159,22 +190,9 @@ bool DataBase::DataBaseCreateNew(const wxString& datadir, const wxString& name) 
     m_IsDatabaseConnected = false;
     m_DBName = wxEmptyString;
 
-    // init the library if needed (only done once in the program lifetime)
-    if (!m_IsLibraryStarted) {
-        m_IsLibraryStarted = DBLibraryInit(datadir);
-        if (!m_IsLibraryStarted) {
-            return false;
-        }
-    }
-
-    // check that datadir didn't change from the first initialization (MariaDB limitation)
-    if (m_DBPath != wxEmptyString) {
-        wxFileName myPreviousPath(m_DBPath, "");
-        wxFileName myActualPath(datadir, name);
-        if (myPreviousPath.GetPath() != myActualPath.GetPath()) {
-            wxLogError(_("Unable to open a database in another path than: '%s'\nrestart the program!"), m_DBPath);
-            return false;
-        }
+    // init the library if needed, restart it if datadir changed
+    if (!DBLibraryStart(datadir)) {
+        return false;
     }
 
     // check if database path already exists
@@ -208,33 +226,20 @@ bool DataBase::DataBaseCreateNew(const wxString& datadir, const wxString& name) 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 /// @brief Open a mysql / mariadb database
 ///  This function performs the following work:
-/// 1. Initialize the mysql library if necessary (will be done only once).
-/// 2. Check that the path (datadir) is not empty and is not different from the previous one
-/// 3. Close a possible connection and make a new connection.
+/// 1. Initialize the mysql library if necessary, restart it if datadir changed.
+/// 2. Check that the database directory exists.
+/// 3. Refresh or open the connection and select the database.
 ///    @param[out] bool  return true if opening is working
-///    @param[in] datadir  path of the database (only one path is working for the whole program, mariadb limitation)
+///    @param[in] datadir  path of the database
 ///    @param[in] name name of the database
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool DataBase::DataBaseOpen(const wxString& datadir, const wxString& name) {
     m_IsDatabaseConnected = false;
     m_DBName = wxEmptyString;
 
-    // init the library if needed (only done once in the program lifetime)
-    if (!m_IsLibraryStarted) {
-        m_IsLibraryStarted = DBLibraryInit(datadir);
-        if (!m_IsLibraryStarted) {
-            return false;
-        }
-    }
-
-    // check that datadir didn't change from the first initialization (MariaDB limitation)
-    if (m_DBPath != wxEmptyString) {
-        wxFileName myPreviousPath(m_DBPath, "");
-        wxFileName myActualPath(datadir, name);
-        if (myPreviousPath.GetPath() != myActualPath.GetPath()) {
-            wxLogError(_("Unable to open a database in another path than: '%s'\nrestart the program!"), m_DBPath);
-            return false;
-        }
+    // init the library if needed, restart it if datadir changed
+    if (!DBLibraryStart(datadir)) {
+        return false;
     }
 
     // check if database path exists
