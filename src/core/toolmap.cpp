@@ -19,6 +19,7 @@
 #include "toolmap.h"
 
 #include <wx/textdlg.h>
+#include <wx/toolbar.h>
 
 #include "../gis/tmimport.h"
 #include "../gui/backupmanager_dlg.h"
@@ -733,13 +734,7 @@ void ToolMapFrame::_CreateMenu() {
 }
 
 void ToolMapFrame::_CreateToolBar() {
-    long style = wxTB_FLAT | wxTB_HORIZONTAL;
-    // conditionnal compilation for better look under win32
-#ifndef __WXMSW__
-    style += wxTB_TEXT;
-#endif
-
-    wxToolBar *itemToolBar3 = this->CreateToolBar(style, wxID_ANY);
+    wxToolBar *itemToolBar3 = this->CreateToolBar(wxTB_DEFAULT_STYLE, wxID_ANY);
     itemToolBar3->SetToolBitmapSize(wxSize(32, 32));
     itemToolBar3->AddTool(ID_MENU_SELECT, _("Select"), Bitmaps::GetToolbarBitmap(Bitmaps::ID_TOOLBAR::SELECT),
                           wxNullBitmap, wxITEM_NORMAL, _("Select"), wxEmptyString);
