@@ -19,6 +19,7 @@
 #include "toolmap.h"
 
 #include <wx/textdlg.h>
+#include <wx/toolbar.h>
 
 #include "../gis/tmimport.h"
 #include "../gui/backupmanager_dlg.h"
@@ -733,13 +734,7 @@ void ToolMapFrame::_CreateMenu() {
 }
 
 void ToolMapFrame::_CreateToolBar() {
-    long style = wxTB_FLAT | wxTB_HORIZONTAL;
-    // conditionnal compilation for better look under win32
-#ifndef __WXMSW__
-    style += wxTB_TEXT;
-#endif
-
-    wxToolBar *itemToolBar3 = this->CreateToolBar(style, wxID_ANY);
+    wxToolBar *itemToolBar3 = this->CreateToolBar(wxTB_DEFAULT_STYLE, wxID_ANY);
     itemToolBar3->SetToolBitmapSize(wxSize(32, 32));
     itemToolBar3->AddTool(ID_MENU_SELECT, _("Select"), Bitmaps::GetToolbarBitmap(Bitmaps::ID_TOOLBAR::SELECT),
                           wxNullBitmap, wxITEM_NORMAL, _("Select"), wxEmptyString);
@@ -1878,7 +1873,9 @@ void ToolMapFrame::OnUpdateMenuShowLog(wxUpdateUIEvent &event) {
 
 void ToolMapFrame::OnUpdateMenuShowInfo(wxUpdateUIEvent &event) {
     wxWindow *myInfoWnd = wxWindow::FindWindowById(ID_INFORMATION_DLG);
-    if (myInfoWnd != nullptr) {
+    // ID_MENU_INFO_WINDOW is shared by a checkable menu item and a normal (non-checkable) toolbar tool:
+    // wxWidgets 3.3 asserts if Check() is called for the non-checkable one.
+    if (myInfoWnd != nullptr && event.IsCheckable()) {
         event.Check(myInfoWnd->IsShown());
     }
 }

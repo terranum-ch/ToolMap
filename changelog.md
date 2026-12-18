@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Building with Conan 2: wxWidgets 3.3.4 and GDAL 3.13.3 from conancenter, MariaDB embedded 11.4.14 and
+  wxPdfDocument 1.4.0 from the terranum-conan GitLab registries. ToolMap is now compiled in C++20 (needed by GDAL).
+
 ### Fixed
 
 - Fixing symbology of shapefile layers when the rule values contain single quotes.

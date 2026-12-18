@@ -226,7 +226,7 @@ TEST_F(TestDatabase, QueriesNumber) {
 }
 
 TEST_F(TestDatabase, Version) {
-    EXPECT_TRUE(DataBase::DataBaseGetVersion() == _T("10.6.22-MariaDB"));
+    EXPECT_EQ(DataBase::DataBaseGetVersion().ToStdString(), "11.4.14-MariaDB");
 }
 
 TEST_F(TestDatabase, CreateNewDatabase) {

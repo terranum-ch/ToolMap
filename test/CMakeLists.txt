@@ -2,7 +2,7 @@
 # USE AND MYSQL AND WXWIDGETS (CONSOLE)
 # PART OF QA FOR TOOLMAP 2
 # (c) LUCIEN SCHREIBER CREALP 2009
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.15)
 
 MESSAGE(STATUS "USING UNIT TESTING")
 
@@ -32,8 +32,8 @@ file(GLOB src_tests ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 
 add_executable(UnitTests ${src_tests})
 
-#target_link_libraries(UnitTests ${CONAN_LIBS} "${PROJECT_NAME}_lib")
-target_link_libraries(UnitTests "${PROJECT_NAME}_lib")
+find_package(GTest REQUIRED CONFIG)
+target_link_libraries(UnitTests "${PROJECT_NAME}_lib" GTest::gtest)
 add_test(NAME test COMMAND UnitTests)
 
 # suppressing warning for missing PDB files for linked libs

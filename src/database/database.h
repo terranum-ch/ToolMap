@@ -68,11 +68,14 @@ class DataBase {
     wxString m_DBName;
     wxString m_DBPath;
     wxString m_ErrMsgPath;
+    wxString m_LibraryDataDir;
 
     // functions
     bool DBLibraryInit(const wxString& datadir);
 
     void DBLibraryEnd();
+
+    bool DBLibraryStart(const wxString& datadir);
 
     bool DBUseDataBase(const wxString& dbname);
 

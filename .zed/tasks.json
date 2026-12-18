@@ -1,0 +1,73 @@
+// ToolMap tasks for Zed (Conan 2 + CMake).
+// Release builds in cmake-build-release/, Debug builds in cmake-build-debug/ (see layout() in conanfile.py).
+// The dependencies are always the Release binaries (conancenter / GitLab):
+// only ToolMap itself is compiled in Debug.
+// After a "configure" task, compile_commands.json (for clangd) points to that build.
+[
+  {
+    "label": "Release: conan install + configure",
+    "command": "conan install . -o '&:unit_test=True' -s build_type=Release -s compiler.cppstd=gnu20 --build=missing --update && cmake -S . -B cmake-build-release -DCMAKE_TOOLCHAIN_FILE=cmake-build-release/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DUSE_UNITTEST=ON && ln -sf cmake-build-release/compile_commands.json compile_commands.json",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Release: build",
+    "command": "cmake --build cmake-build-release --parallel",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Release: run unit tests",
+    "command": "cmake --build ../../cmake-build-release --parallel --target UnitTests && PROJ_LIB=$PWD ./UnitTests",
+    "cwd": "$ZED_WORKTREE_ROOT/cmake-build-release/bin",
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Release: run ToolMap",
+    "command": "cmake --build ../../cmake-build-release --parallel --target ToolMap && ./ToolMap.app/Contents/MacOS/ToolMap",
+    "cwd": "$ZED_WORKTREE_ROOT/cmake-build-release/bin",
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Debug: conan install + configure",
+    "command": "conan install . -o '&:unit_test=True' -s build_type=Release -s '&:build_type=Debug' -s compiler.cppstd=gnu20 --build=missing --update && cmake -S . -B cmake-build-debug -DCMAKE_TOOLCHAIN_FILE=cmake-build-debug/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Debug -DUSE_UNITTEST=ON && ln -sf cmake-build-debug/compile_commands.json compile_commands.json",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Debug: build",
+    "command": "cmake --build cmake-build-debug --parallel",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Debug: run unit tests",
+    "command": "cmake --build ../../cmake-build-debug --parallel --target UnitTests && PROJ_LIB=$PWD ./UnitTests",
+    "cwd": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin",
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Debug: run ToolMap",
+    "command": "cmake --build ../../cmake-build-debug --parallel --target ToolMap && ./ToolMap.app/Contents/MacOS/ToolMap",
+    "cwd": "$ZED_WORKTREE_ROOT/cmake-build-debug/bin",
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  }
+]

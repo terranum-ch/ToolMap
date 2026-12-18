@@ -127,6 +127,7 @@ class tmExportSelected_DLG : public wxDialog {
     wxCheckBox* m_LayersReplaceCtrl;
     wxCheckBox* m_FastPolyExportCtrl;
     wxCheckBox* m_ExportEmptyLayersCtrl;
+    wxTextCtrl* m_ctrl_prefix_txt;
     wxRadioButton* m_ExportAttribDescCtrl;
     wxRadioButton* m_ExportAttribCodeCtrl;
 
@@ -169,6 +170,8 @@ class tmExportSelected_DLG : public wxDialog {
     bool UseFastExport();
 
     bool DoExportAttributeCode();
+
+    wxString GetLayersPrefix();
 };
 
 #endif
