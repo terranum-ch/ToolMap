@@ -1293,7 +1293,7 @@ long tmGISDataVectorSHP::GetFeatureIDIntersectedOnRaster(OGRPoint* geometry) {
     wxRect myImgRect(0, 0, myWidth, myHeight);
     wxRect myIntersectRect = myImgRect.Intersect(myPtRect);
 
-    void* pData = CPLMalloc((GDALGetDataTypeSize(GDT_Float32) / 8) * myIntersectRect.GetWidth() *
+    void* pData = CPLMalloc(GDALGetDataTypeSizeBytes(GDT_Float32) * myIntersectRect.GetWidth() *
                             myIntersectRect.GetHeight());
     if (m_RasterizeDataset->RasterIO(GF_Read, myIntersectRect.GetLeft(), myIntersectRect.GetTop(),
                                      myIntersectRect.GetWidth(), myIntersectRect.GetHeight(), pData,

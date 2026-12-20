@@ -781,7 +781,7 @@ bool tmGISDataRaster::GetImageTranslucency(wxSize imgSize, int translucencyperce
 void *tmGISDataRaster::ReadImageData(GDALRasterBand *gdalBand, const wxRect &imgfilter, const wxSize &imgSize,
                                      int &buffsize) {
     GDALDataType type = gdalBand->GetRasterDataType();
-    int size = GDALGetDataTypeSize(type) / 8;
+    int size = GDALGetDataTypeSizeBytes(type);
 
     buffsize = size * imgSize.GetWidth() * imgSize.GetHeight();
     void *data = CPLMalloc(buffsize);
