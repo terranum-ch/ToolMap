@@ -19,4 +19,4 @@ _local
 CMakeUserPresets.json
 compile_commands.json
 .cache/*
-.codegraph/*
+build/.cmake/*

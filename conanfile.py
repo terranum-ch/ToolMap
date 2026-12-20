@@ -24,6 +24,13 @@ class Toolmap(ConanFile):
     # configurations for which conancenter and the terranum-conan GitLab
     # registries publish binaries (static libraries, Release).
 
+    @property
+    def _with_tests(self):
+        # code coverage needs the unit tests. The option itself cannot be
+        # changed in configure(): Conan 2 refuses to modify an option of the
+        # consumer once options were given on the command line or in a profile.
+        return bool(self.options.unit_test) or bool(self.options.code_coverage)
+
     def requirements(self):
         # wxpdfdocument asks for wxwidgets/3.3.3: force 3.3.4 for the whole graph.
         self.requires("wxwidgets/3.3.4", force=True)
@@ -48,12 +55,10 @@ class Toolmap(ConanFile):
             self.requires("gtk/3.24.51#aeb1ddb4060af7179dd61c5070d829a4", override=True)
             self.requires("pango/1.57.0", override=True)
             self.requires("wayland/1.24.0", override=True)
-        if self.options.unit_test or self.options.code_coverage:
+        if self._with_tests:
             self.requires("gtest/1.18.0")
 
     def configure(self):
-        if self.options.code_coverage:
-            self.options.unit_test = True
         # Boost.Cobalt is enabled by default with C++20, but the conancenter
         # binaries of boost (needed by arrow, needed by gdal) are built without.
         self.options["boost"].without_cobalt = True
@@ -75,7 +80,7 @@ class Toolmap(ConanFile):
 
     def generate(self):
         tc = CMakeToolchain(self)
-        tc.cache_variables["USE_UNITTEST"] = bool(self.options.unit_test)
+        tc.cache_variables["USE_UNITTEST"] = self._with_tests
         tc.cache_variables["USE_CODECOV"] = bool(self.options.code_coverage)
         tc.generate()
         CMakeDeps(self).generate()
@@ -105,7 +110,7 @@ class Toolmap(ConanFile):
         errmsg_src = os.path.join(mariadb, "share", "english")
         if is_macos:
             copy(self, "errmsg.sys", errmsg_src, os.path.join(bundle, "mysql"))
-            if self.options.unit_test:
+            if self._with_tests:
                 copy(self, "errmsg.sys", errmsg_src, os.path.join(bld, "mysql"))
         else:
             copy(self, "errmsg.sys", errmsg_src, os.path.join(bld, "share", "mysql"))
@@ -114,7 +119,7 @@ class Toolmap(ConanFile):
         proj_res = os.path.join(self.dependencies["proj"].package_folder, "res")
         if is_macos:
             copy(self, "*", proj_res, os.path.join(bundle, "share", "proj"))
-            if self.options.unit_test:
+            if self._with_tests:
                 copy(self, "*", proj_res, os.path.join(bld, "bin"))
         else:
             copy(self, "*", proj_res, os.path.join(bld, "share", "proj"))
@@ -127,7 +132,7 @@ class Toolmap(ConanFile):
         if is_macos:
             copy(self, "*.xml", web, os.path.join(bundle, "share", "toolmap"))
             copy(self, "*.pem", certs, os.path.join(bundle, "share", "certs"))
-            if self.options.unit_test:
+            if self._with_tests:
                 copy(self, "*.pem", certs, os.path.join(bld, "share", "certs"))
         else:
             copy(self, "*.xml", web, os.path.join(bld, "share", "toolmap"))
