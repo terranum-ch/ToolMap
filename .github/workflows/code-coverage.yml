@@ -68,7 +68,7 @@ jobs:
 
     - name: Preparing coverage data
       working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo
-      run: lcov --directory . --capture --output-file coverage.info --ignore-errors mismatch
+      run: lcov --directory . --capture --output-file coverage.info --ignore-errors mismatch,negative,inconsistent
 
     - name: Display code coverage report
       working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo

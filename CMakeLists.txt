@@ -188,9 +188,24 @@ ENDIF (MSVC)
 if (USE_CODECOV)
     include(CodeCoverage)
     append_coverage_compiler_flags()
+    # lcov 2.x (Ubuntu 24.04) turns into errors what lcov 1.x ignored, e.g. the
+    # "mismatched end line" reported by gcc 13 for the GoogleTest TEST() bodies,
+    # or exclude patterns that match nothing. lcov 1.x does not know these
+    # error categories, so they are only passed to lcov 2.x.
+    set(TM_LCOV_ARGS "")
+    set(TM_GENHTML_ARGS "")
+    execute_process(COMMAND ${LCOV_PATH} --version OUTPUT_VARIABLE TM_LCOV_VERSION_OUT ERROR_QUIET)
+    string(REGEX MATCH "([0-9]+)\\.[0-9]+" TM_LCOV_VERSION "${TM_LCOV_VERSION_OUT}")
+    if (TM_LCOV_VERSION AND CMAKE_MATCH_1 GREATER_EQUAL 2)
+        message(STATUS "lcov ${TM_LCOV_VERSION}: ignoring mismatch, negative, unused and inconsistent errors")
+        set(TM_LCOV_ARGS --ignore-errors mismatch,negative,unused,inconsistent)
+        set(TM_GENHTML_ARGS --ignore-errors inconsistent,source)
+    endif ()
     setup_target_for_coverage_lcov(
             NAME code-coverage
             EXECUTABLE UnitTests
+            LCOV_ARGS ${TM_LCOV_ARGS}
+            GENHTML_ARGS ${TM_GENHTML_ARGS}
             EXCLUDE "/usr/*" "test/*" "_deps/*" "bin/*" "*/lib/*" "*/include/*" "*/.conan/*" "*/.conan2/*" "${PROJECT_SOURCE_DIR}/test/src/*" "${CMAKE_BINARY_DIR}/_deps/*"
             DEPENDENCIES UnitTests)
 endif (USE_CODECOV)
