@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Adding anonymous usage statistics and crash reports, both can be disabled in the preferences (see #537)
 - Adding a menu (Help > Generate crash...) to check the crash reports (see #537)
+- Displaying the version of ToolMap in the status bar
 
 ### Changed
 

@@ -324,7 +324,13 @@ ToolMapFrame::ToolMapFrame(wxFrame *frame, const wxString &title, wxPoint pos, w
     SetIcon(icon);
 
     // adding status bar
-    CreateStatusBar(5);
+    // fields: coordinates, visible width, selection, angle, shortcut attribution, version
+    const wxString version = wxString::Format("%s.%s.%s", ToolMap_MAJOR_VERSION, ToolMap_MINOR_VERSION, GIT_NUMBER);
+    wxStatusBar *statusBar = CreateStatusBar(6);
+    // the version has a fixed width (with a margin for the size grip), the other fields share the remaining space
+    const int statusWidths[] = {-1, -1, -1, -1, -1, statusBar->GetTextExtent(version).GetWidth() + FromDIP(30)};
+    statusBar->SetStatusWidths(6, statusWidths);
+    statusBar->SetStatusText(version, 5);
     SetStatusBarPane(-1);
 
     _CreateMenu();
