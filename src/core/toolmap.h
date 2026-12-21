@@ -249,13 +249,9 @@ class ToolMapApp : public wxApp {
     void _RemoveLogFile();
 
   public:
-    ToolMapApp();
-
     virtual bool OnInit();
 
     virtual int OnExit();
-
-    virtual void OnFatalException();
 };
 
 DECLARE_APP(ToolMapApp);

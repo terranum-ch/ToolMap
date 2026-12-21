@@ -60,7 +60,7 @@ jobs:
       run: conan install . $CONAN_ARGS --build=missing --update
 
     - name: Configure
-      run: cmake -S . -B cmake-build-relwithdebinfo -DCMAKE_TOOLCHAIN_FILE=cmake-build-relwithdebinfo/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_CODECOV=1 -DUSE_UNITTEST=1
+      run: cmake -S . -B cmake-build-relwithdebinfo -DCMAKE_TOOLCHAIN_FILE=cmake-build-relwithdebinfo/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_CODECOV=1 -DUSE_UNITTEST=1 -DUSE_SENTRY_UPLOAD=OFF
 
     - name: Build and run code coverage
       working-directory: ${{github.workspace}}/cmake-build-relwithdebinfo

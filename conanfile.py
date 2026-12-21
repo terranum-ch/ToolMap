@@ -40,7 +40,7 @@ class Toolmap(ConanFile):
         # GEOS and PROJ are also used directly: same versions as gdal/3.13.3.
         self.requires("geos/3.12.0")
         self.requires("proj/9.3.1")
-        # libcurl is used directly (update checker, crash report, WMS) and must
+        # libcurl is used directly (update checker, WMS) and must
         # be the one GDAL and wxWidgets use. Pinned to the version the
         # conancenter binaries of gdal, proj and wxwidgets were built with.
         self.requires("libcurl/8.23.0", force=True)

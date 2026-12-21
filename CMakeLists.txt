@@ -124,10 +124,7 @@ SOURCE_GROUP(header FILES ${HEAD_FILES})
 # Includes
 INCLUDE("${PROJECT_SOURCE_DIR}/src/components/wxtreemultictrl/wxtreectrloptions.cmake")
 # INCLUDE("plugins/lsversion/build/use_lsversion.cmake")
-# INCLUDE("plugins/lscrashreport/build/use_lscrashreport.cmake")
 
-#INCLUDE_DIRECTORIES(plugins/lscrashreport/src)
-#ADD_SUBDIRECTORY(plugins/lscrashreport)
 
 # osx icon
 set(MACOSX_BUNDLE_ICON_FILE art/toolmap.icns)
@@ -158,6 +155,14 @@ ADD_EXECUTABLE(${CMAKE_PROJECT_NAME}
 )
 TARGET_LINK_LIBRARIES(${CMAKE_PROJECT_NAME} ${CMAKE_PROJECT_NAME}_lib)
 
+# Debug information in Release too (Linux, OSX): files and line numbers in the Sentry crash reports.
+# It isn't distributed: stripped by CPack, and the dSYM is removed from the installed bundle.
+if (NOT MSVC)
+    foreach (target ${CMAKE_PROJECT_NAME} ${CMAKE_PROJECT_NAME}_lib)
+        target_compile_options(${target} PRIVATE $<$<CONFIG:Release>:-g>)
+    endforeach ()
+endif ()
+
 #IF (WIN32)
 #    SOURCE_GROUP(resource FILES src/resource.rc)
 #    ADD_EXECUTABLE("${CMAKE_PROJECT_NAME}" WIN32 ${MAIN_SRC_FILE} src/gui/resource.rc)
@@ -169,7 +174,6 @@ TARGET_LINK_LIBRARIES(${CMAKE_PROJECT_NAME} ${CMAKE_PROJECT_NAME}_lib)
 #    ELSE (APPLE)
 #        #LINUX
 #        TARGET_LINK_LIBRARIES(${LSVERSION_NAME} fontconfig)
-#        TARGET_LINK_LIBRARIES(${LSCRASHREPORT_NAME} fontconfig)
 #        TARGET_LINK_LIBRARIES("${CMAKE_PROJECT_NAME}_lib" fontconfig)
 #        TARGET_LINK_LIBRARIES(${CMAKE_PROJECT_NAME} "${CMAKE_PROJECT_NAME}_lib" fontconfig)
 #    ENDIF (APPLE)
@@ -231,7 +235,7 @@ IF (APPLE)
 ENDIF (APPLE)
 
 # generate dsym files on OSX
-# dsym files will be moved out of binary in install part (see cpack_installer.cmake)
+# dsym files are removed from the installed bundle (see cpack_installer.cmake)
 if (APPLE)
     find_program(DSYMUTIL_PROGRAM dsymutil)
     if (DSYMUTIL_PROGRAM)
@@ -246,10 +250,19 @@ endif ()
 # upload source and debug symbols to sentry with Sentry CLI v4 (command "sentry").
 # Authentication: "sentry auth login" on a workstation, SENTRY_AUTH_TOKEN in CI.
 # The debug files are searched in bin (executable, .app with its dSYM, .pdb, crashpad_handler).
-find_program(SENTRY_CLI_NAME sentry)
-message(STATUS "Sentry CLI: ${SENTRY_CLI_NAME}")
-if (NOT SENTRY_CLI_NAME)
-    message(FATAL_ERROR "Sentry CLI not found. Install it with: pipx install sentry-cli (provides the 'sentry' command)")
+option(USE_SENTRY_UPLOAD "Upload the debug symbols to Sentry after the build (needs the Sentry CLI)" ON)
+if (USE_SENTRY_UPLOAD)
+    find_program(SENTRY_CLI_NAME sentry)
+    message(STATUS "Sentry CLI: ${SENTRY_CLI_NAME}")
+endif ()
+if (NOT USE_SENTRY_UPLOAD)
+    message(STATUS "Upload of the debug symbols to Sentry disabled")
+elseif (NOT SENTRY_CLI_NAME)
+    message(FATAL_ERROR "Sentry CLI not found. Install it with: pipx install sentry-cli (provides the 'sentry' command) "
+            "or use -DUSE_SENTRY_UPLOAD=OFF")
+elseif (DEFINED ENV{CI} AND "$ENV{SENTRY_AUTH_TOKEN}" STREQUAL "")
+    # the secrets are not available for the forks and the Dependabot branches
+    message(WARNING "SENTRY_AUTH_TOKEN is not defined: the debug symbols are not uploaded to Sentry")
 else ()
     add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E env SENTRY_ORG=toolmap SENTRY_PROJECT=toolmap

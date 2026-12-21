@@ -30,12 +30,6 @@
 #include "tmlog.h"
 #include "proxy.h"
 
-#if wxUSE_CRASHREPORT
-
-#include <wx/msw/crashrpt.h>
-
-#endif
-
 #include <wx/stdpaths.h>
 
 #include "../components/tmupdate/update.h"
@@ -45,7 +39,6 @@
 #include "../gui/information_dlg.h"
 #include "../gui/newtemplateprjwizard.h"
 #include "../gui/preference_dlg.h"
-#include "../components/crashreport/lscrashreport.h"
 // #include "lsversion_dlg.h"
 // #include "lsversion_param.h"
 #include "pdfdocument.h"
@@ -55,10 +48,6 @@
 #include "version.h"
 
 IMPLEMENT_APP(ToolMapApp);
-
-ToolMapApp::ToolMapApp() {
-    wxHandleFatalExceptions();
-}
 
 bool ToolMapApp::OnInit() {
     SetAppearance(Appearance::System);
@@ -96,33 +85,6 @@ bool ToolMapApp::OnInit() {
 int ToolMapApp::OnExit() {
     Telemetry::Stop();
     return wxApp::OnExit();
-}
-
-void ToolMapApp::OnFatalException() {
-    lsCrashReport myCrashReport(g_ProgName);
-    // add mysql report
-    wxFileName mySQLReport(wxStandardPaths::Get().GetAppDocumentsDir(), _T("toolmap_mysql_log.sql"));
-    if (wxFileExists(mySQLReport.GetFullPath())) {
-        myCrashReport.AddFileToReport(mySQLReport.GetFullPath());
-    }
-
-    if (!myCrashReport.PrepareReport(wxDebugReport::Context_Exception)) {
-        return;
-    }
-
-    wxString proxyToUse = GetProxy();
-
-    if (!myCrashReport.SendReportWeb(_T("https://www.terranum.ch/toolmap/crash-reports/upload_file.php"),
-                                     proxyToUse)) {
-        wxString myDocPath = wxStandardPaths::Get().GetDocumentsDir();
-        if (!myCrashReport.SaveReportFile(myDocPath)) {
-            wxLogError(_("Unable to save the crashreport!"));
-            return;
-        }
-        wxLogWarning(_("Connection problem! crash report wasn't sent. crash report was saved into '%s'\nplease send it "
-            "manually to toolmap@terranum.ch"),
-                     myDocPath);
-    }
 }
 
 void ToolMapApp::_RemoveLogFile() {

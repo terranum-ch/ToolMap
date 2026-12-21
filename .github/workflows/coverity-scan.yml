@@ -51,7 +51,7 @@ jobs:
       run: conan install . $CONAN_ARGS --build=missing --update
 
     - name: Configure
-      run: cmake -S . -B cmake-build-relwithdebinfo -DCMAKE_TOOLCHAIN_FILE=cmake-build-relwithdebinfo/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_UNITTEST=1
+      run: cmake -S . -B cmake-build-relwithdebinfo -DCMAKE_TOOLCHAIN_FILE=cmake-build-relwithdebinfo/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DUSE_UNITTEST=1 -DUSE_SENTRY_UPLOAD=OFF
 
     - uses: vapier/coverity-scan-action@v1
       with:

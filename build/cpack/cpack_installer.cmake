@@ -11,6 +11,12 @@ install(TARGETS ${CMAKE_PROJECT_NAME}
         BUNDLE DESTINATION .
         RUNTIME DESTINATION bin)
 
+# the dSYM (created next to the executable) is uploaded to Sentry, not distributed
+if (APPLE)
+    install(CODE "file(REMOVE_RECURSE
+        \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_PROJECT_NAME}.app/Contents/MacOS/${CMAKE_PROJECT_NAME}.dSYM\")")
+endif ()
+
 # crash reporting (copied into bin by conanfile.py, already in the bundle on OSX)
 if (NOT APPLE)
     install(PROGRAMS ${CMAKE_BINARY_DIR}/bin/crashpad_handler${CMAKE_EXECUTABLE_SUFFIX} DESTINATION bin)
