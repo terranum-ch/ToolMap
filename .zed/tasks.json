@@ -39,7 +39,7 @@
   },
   {
     "label": "Debug: conan install + configure",
-    "command": "conan install . -o '&:unit_test=True' -s build_type=Release -s '&:build_type=Debug' -s compiler.cppstd=gnu20 --build=missing --update && cmake -S . -B cmake-build-debug -DCMAKE_TOOLCHAIN_FILE=cmake-build-debug/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Debug -DUSE_UNITTEST=ON && ln -sf cmake-build-debug/compile_commands.json compile_commands.json",
+    "command": "conan install . -o '&:unit_test=True' -s build_type=Release -s '&:build_type=Debug' -s compiler.cppstd=gnu20 --build=missing --update && cmake -S . -B cmake-build-debug -DCMAKE_TOOLCHAIN_FILE=cmake-build-debug/conan/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Debug -DUSE_UNITTEST=ON -DUSE_SENTRY_UPLOAD=OFF && ln -sf cmake-build-debug/compile_commands.json compile_commands.json",
     "cwd": "$ZED_WORKTREE_ROOT",
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
