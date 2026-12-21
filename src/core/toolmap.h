@@ -253,6 +253,8 @@ class ToolMapApp : public wxApp {
 
     virtual bool OnInit();
 
+    virtual int OnExit();
+
     virtual void OnFatalException();
 };
 

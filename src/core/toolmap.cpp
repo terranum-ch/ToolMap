@@ -26,6 +26,7 @@
 #include "../gui/tmimportdatawiz.h"
 #include "../gui/tmwmsframe.h"
 #include "backupmanager.h"
+#include "telemetry.h"
 #include "tmlog.h"
 #include "proxy.h"
 
@@ -76,6 +77,9 @@ bool ToolMapApp::OnInit() {
     // add handler for JPEG required by wxPdfDocument
     wxImage::AddHandler(new wxJPEGHandler);
     ToolMapFrame *frame = new ToolMapFrame(nullptr, g_ProgName, wxDefaultPosition, wxSize(900, 500), _T("MAIN_WINDOW"));
+    // the configuration (telemetry preferences) is created by the frame
+    Telemetry::Start();
+
     tmWindowPosition myPos;
     wxRect myWndPos;
     if (myPos.LoadPosition(frame->GetName(), myWndPos)) {
@@ -87,6 +91,11 @@ bool ToolMapApp::OnInit() {
 
     frame->Show(true);
     return true;
+}
+
+int ToolMapApp::OnExit() {
+    Telemetry::Stop();
+    return wxApp::OnExit();
 }
 
 void ToolMapApp::OnFatalException() {
@@ -1078,6 +1087,7 @@ void ToolMapFrame::OnPreferences(wxCommandEvent &event) {
     }
 
     _LoadPreference(true);
+    Telemetry::ApplySettings();
 }
 
 void ToolMapFrame::OnRefreshView(wxCommandEvent &event) {

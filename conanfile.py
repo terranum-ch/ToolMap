@@ -112,6 +112,12 @@ class Toolmap(ConanFile):
                 if self.settings.os == "Linux":
                     copy(self, "*.so*", libdir, os.path.join(bld, "bin"), keep_path=False)
 
+        # crashpad_handler: Sentry searches it next to the executable and doesn't
+        # start without it (crashpad_wer.dll: additional module on Windows)
+        exe_dir = os.path.join(bundle, "MacOS") if is_macos else os.path.join(bld, "bin")
+        for bindir in self.dependencies["sentry-native"].cpp_info.bindirs:
+            copy(self, "crashpad_*", bindir, exe_dir, keep_path=False)
+
         # MariaDB error messages
         mariadb = self.dependencies["mariadb-embedded"].package_folder
         errmsg_src = os.path.join(mariadb, "share", "english")

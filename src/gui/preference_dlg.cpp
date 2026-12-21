@@ -18,6 +18,8 @@
 
 #include "preference_dlg.h"
 
+#include "../core/telemetry.h"
+
 PreferenceDLG::PreferenceDLG(wxWindow* parent, wxWindowID id, const wxString& title, const wxPoint& pos,
                              const wxSize& size, long style)
     : wxDialog(parent, id, title, pos, size, style) {
@@ -216,6 +218,10 @@ bool PreferenceDLG::TransferDataToWindow() {
     m_UseSystemProxyCtrl->SetValue(useSystemProxy);
     m_ProxyInfoCtrl->Enable(!m_UseSystemProxyCtrl->GetValue());
 
+    const wxString telemetry = Telemetry::CONFIG_SECTION + "/";
+    m_ctrl_telemetry_usage->SetValue(myConfig->ReadBool(telemetry + Telemetry::CONFIG_SEND_USAGE, true));
+    m_ctrl_telemetry_crash->SetValue(myConfig->ReadBool(telemetry + Telemetry::CONFIG_SEND_CRASH, true));
+
     return true;
 }
 
@@ -234,5 +240,11 @@ bool PreferenceDLG::TransferDataFromWindow() {
     myConfig->Write("DEBUG/log_mysql_errors", m_ctrl_debug_error->GetValue());
     myConfig->Write("DEBUG/log_mysql_queries", m_ctrl_debug_query->GetValue());
     myConfig->Write("UPDATE/use_system_proxy", m_UseSystemProxyCtrl->GetValue());
+
+    const wxString telemetry = Telemetry::CONFIG_SECTION + "/";
+    myConfig->Write(telemetry + Telemetry::CONFIG_SEND_USAGE, m_ctrl_telemetry_usage->GetValue());
+    myConfig->Write(telemetry + Telemetry::CONFIG_SEND_CRASH, m_ctrl_telemetry_crash->GetValue());
+    // written now: the telemetry choices must not be lost if ToolMap crashes
+    myConfig->Flush();
     return true;
 }

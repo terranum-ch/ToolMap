@@ -11,6 +11,11 @@ install(TARGETS ${CMAKE_PROJECT_NAME}
         BUNDLE DESTINATION .
         RUNTIME DESTINATION bin)
 
+# crash reporting (copied into bin by conanfile.py, already in the bundle on OSX)
+if (NOT APPLE)
+    install(PROGRAMS ${CMAKE_BINARY_DIR}/bin/crashpad_handler${CMAKE_EXECUTABLE_SUFFIX} DESTINATION bin)
+endif ()
+
 # install GPL licence file
 install(FILES build/cpack/LICENSE.txt DESTINATION .)
 
