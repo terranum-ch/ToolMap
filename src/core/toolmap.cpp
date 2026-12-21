@@ -198,6 +198,7 @@ BEGIN_EVENT_TABLE(ToolMapFrame, wxFrame)
     EVT_MENU(ID_MENU_CHECK_UPDATE, ToolMapFrame::OnCheckUpdates)
     EVT_MENU(ID_MENU_CONTACT_US, ToolMapFrame::OnContactUs)
     EVT_MENU(ID_MENU_USER_MANUAL, ToolMapFrame::OnUserManual)
+    EVT_MENU(ID_MENU_GENERATE_CRASH, ToolMapFrame::OnGenerateCrash)
 
     EVT_MENU(wxID_ABOUT, ToolMapFrame::OnAbout)
 
@@ -700,6 +701,8 @@ void ToolMapFrame::_CreateMenu() {
     itemMenu81->Append(ID_MENU_USER_MANUAL, _("User Manual..."), wxEmptyString, wxITEM_NORMAL);
     itemMenu81->AppendSeparator();
     itemMenu81->Append(ID_MENU_CONTACT_US, _("Contact us..."), wxEmptyString, wxITEM_NORMAL);
+    itemMenu81->AppendSeparator();
+    itemMenu81->Append(ID_MENU_GENERATE_CRASH, _("Generate crash..."), wxEmptyString, wxITEM_NORMAL);
     m_MenuBar->Append(itemMenu81, _("&Help"));
     this->SetMenuBar(m_MenuBar);
 }
@@ -1028,6 +1031,19 @@ void ToolMapFrame::OnCheckUpdates(wxCommandEvent &event) {
 
 void ToolMapFrame::OnContactUs(wxCommandEvent &event) {
     wxLaunchDefaultBrowser(_T("mailto:toolmap@terranum.ch?subject=Toolmap"));
+}
+
+void ToolMapFrame::OnGenerateCrash(wxCommandEvent &event) {
+    const int answer = wxMessageBox(_("ToolMap will crash immediately and unsaved work will be lost.\n"
+                                      "A crash report is only sent if this option is enabled in the preferences.\n\n"
+                                      "Do you want to continue?"),
+                                    _("Generate crash"), wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this);
+    if (answer != wxYES) {
+        return;
+    }
+    // volatile: the compiler must not remove this invalid write
+    int *volatile address = nullptr;
+    *const_cast<volatile int *>(address) = 0;
 }
 
 void ToolMapFrame::OnUserManual(wxCommandEvent &event) {

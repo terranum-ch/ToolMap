@@ -229,6 +229,7 @@ const int ID_MENU_EXPORT_CONCATENATED = wxWindow::NewControlId();
 const int ID_MENU_ZOOM_FRAME = wxWindow::NewControlId();
 const int ID_MENU_ADD_WEBDATA = wxWindow::NewControlId();
 const int ID_MENU_LOAD_WMS_DATA = wxWindow::NewControlId();
+const int ID_MENU_GENERATE_CRASH = wxWindow::NewControlId();
 
 const wxString g_ProgName = _T("ToolMap");
 
@@ -406,6 +407,9 @@ class ToolMapFrame : public wxFrame {
     void OnExportSelectedGISData(wxCommandEvent& event);
 
     void OnUserManual(wxCommandEvent& event);
+
+    /// Crashes ToolMap on purpose (after confirmation) to check the crash reports.
+    void OnGenerateCrash(wxCommandEvent& event);
 
     void OnFlipLine(wxCommandEvent& event);
 
