@@ -1,4 +1,5 @@
 execute_process(COMMAND git rev-parse --short HEAD
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         OUTPUT_VARIABLE GIT_REV
         ERROR_QUIET)
 
@@ -14,18 +15,33 @@ if ("${GIT_REV}" STREQUAL "")
 else ()
     execute_process(
             COMMAND git describe --exact-match --tags
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             OUTPUT_VARIABLE GIT_TAG ERROR_QUIET)
     execute_process(
             COMMAND git rev-parse --abbrev-ref HEAD
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             OUTPUT_VARIABLE GIT_BRANCH)
     execute_process(
             COMMAND git rev-list HEAD --count
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
             OUTPUT_VARIABLE GIT_NUMBER)
     string(STRIP "${GIT_REV}" GIT_REV)
     # string(SUBSTRING "${GIT_REV}" 1 7 GIT_REV)
     string(STRIP "${GIT_TAG}" GIT_TAG)
     string(STRIP "${GIT_BRANCH}" GIT_BRANCH)
     string(STRIP "${GIT_NUMBER}" GIT_NUMBER)
+
+    # version.h is written when CMake configures: configure again (automatically, at the next build) when HEAD
+    # changes. The reflog of HEAD is modified by each commit, checkout, merge, reset...
+    execute_process(
+            COMMAND git rev-parse --git-path logs/HEAD
+            WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+            OUTPUT_VARIABLE GIT_HEAD_LOG
+            OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    get_filename_component(GIT_HEAD_LOG "${GIT_HEAD_LOG}" ABSOLUTE BASE_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+    if (EXISTS "${GIT_HEAD_LOG}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GIT_HEAD_LOG}")
+    endif ()
 endif ()
 
 set(VERSION
