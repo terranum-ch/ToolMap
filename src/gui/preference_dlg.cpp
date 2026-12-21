@@ -145,6 +145,27 @@ void PreferenceDLG::_CreateControls() {
     bSizer51->Fit(m_panel_debug);
     m_notebook2->AddPage(m_panel_debug, _("Debug"), false);
 
+    auto m_panel_telemetry = new wxPanel( m_notebook2, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL );
+	wxBoxSizer* bSizer61;
+	bSizer61 = new wxBoxSizer( wxVERTICAL );
+
+	m_ctrl_telemetry_usage = new wxCheckBox( m_panel_telemetry, wxID_ANY, _("Send anonymous usage statistics"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_ctrl_telemetry_usage->SetValue(true);
+	bSizer61->Add( m_ctrl_telemetry_usage, 0, wxALL, 5 );
+
+	m_ctrl_telemetry_crash = new wxCheckBox( m_panel_telemetry, wxID_ANY, _("Send crash reports anonymously"), wxDefaultPosition, wxDefaultSize, 0 );
+	m_ctrl_telemetry_crash->SetValue(true);
+	bSizer61->Add( m_ctrl_telemetry_crash, 0, wxALL, 5 );
+
+	auto m_textCtrl2 = new wxTextCtrl( m_panel_telemetry, wxID_ANY, _("Telemetry is completely anonymous, used strictly to improve the app, and never shared with third parties."), wxDefaultPosition, wxDefaultSize, wxTE_MULTILINE|wxTE_READONLY );
+	bSizer61->Add( m_textCtrl2, 1, wxALL|wxEXPAND, 5 );
+
+
+	m_panel_telemetry->SetSizer( bSizer61 );
+	m_panel_telemetry->Layout();
+	bSizer61->Fit( m_panel_telemetry );
+	m_notebook2->AddPage( m_panel_telemetry, _("Telemetry"), false );
+
     bSizer5->Add(m_notebook2, 1, wxEXPAND | wxALL, 5);
 
     wxStdDialogButtonSizer* m_sdbSizer2;

@@ -42,9 +42,8 @@ class PreferenceDLG : public wxDialog {
     wxCheckBox* m_ctrl_debug_query;
     wxCheckBox* m_UseSystemProxyCtrl;
 
-    wxSlider* m_WaitingTimeCtrl;
-    wxRadioButton* m_RamCtrl;
-    wxRadioButton* m_MemoryCtrl;
+	wxCheckBox* m_ctrl_telemetry_usage;
+	wxCheckBox* m_ctrl_telemetry_crash;
 
     void _CreateControls();
 
