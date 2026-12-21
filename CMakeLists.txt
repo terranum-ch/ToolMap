@@ -36,6 +36,7 @@ find_package(proj REQUIRED CONFIG)
 find_package(mariadb-embedded REQUIRED CONFIG)
 find_package(wxpdfdocument REQUIRED CONFIG)
 find_package(CURL REQUIRED CONFIG)
+find_package(sentry CONFIG REQUIRED)
 
 # Executables in <build>/bin and libraries in <build>/lib (as with Conan 1),
 # also for the multi-config generators (Visual Studio).
@@ -106,7 +107,7 @@ if (WITH_TOOLBASVIEW)
     )
 endif ()
 
-# Sources and headers 
+# Sources and headers
 FILE(GLOB_RECURSE SRC_FILES src/*.cpp)
 SET(MY_SEARCHED_FILE "src/core/toolmap.cpp")
 FILE(GLOB MAIN_SRC_FILE "${MY_SEARCHED_FILE}")
@@ -142,7 +143,8 @@ target_link_libraries("${CMAKE_PROJECT_NAME}_lib" PUBLIC
         GEOS::geos_c
         PROJ::proj
         mariadb-embedded::mariadb-embedded
-        CURL::libcurl)
+        CURL::libcurl
+        sentry::sentry)
 if (WIN32)
     target_link_libraries("${CMAKE_PROJECT_NAME}_lib" PUBLIC winhttp)
 endif (WIN32)
@@ -228,6 +230,33 @@ IF (APPLE)
    " COMPONENT Runtime)
 ENDIF (APPLE)
 
+# generate dsym files on OSX
+# dsym files will be moved out of binary in install part (see cpack_installer.cmake)
+if (APPLE)
+    find_program(DSYMUTIL_PROGRAM dsymutil)
+    if (DSYMUTIL_PROGRAM)
+        foreach (lang C CXX)
+            foreach (var LINK_EXECUTABLE CREATE_SHARED_LIBRARY)
+                set(CMAKE_${lang}_${var} "${CMAKE_${lang}_${var}}" "${DSYMUTIL_PROGRAM} <TARGET>")
+            endforeach ()
+        endforeach ()
+    endif ()
+endif ()
+
+# upload source and debug symbols to sentry with Sentry CLI v4 (command "sentry").
+# Authentication: "sentry auth login" on a workstation, SENTRY_AUTH_TOKEN in CI.
+# The debug files are searched in bin (executable, .app with its dSYM, .pdb, crashpad_handler).
+find_program(SENTRY_CLI_NAME sentry)
+message(STATUS "Sentry CLI: ${SENTRY_CLI_NAME}")
+if (NOT SENTRY_CLI_NAME)
+    message(FATAL_ERROR "Sentry CLI not found. Install it with: pipx install sentry-cli (provides the 'sentry' command)")
+else ()
+    add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E env SENTRY_ORG=toolmap SENTRY_PROJECT=toolmap
+            ${SENTRY_CLI_NAME} debug-files upload --include-sources --no-wait ${CMAKE_BINARY_DIR}/bin
+            VERBATIM)
+endif ()
+
+
 # create installer using CPACK
 include("build/cpack/cpack_installer.cmake")
-

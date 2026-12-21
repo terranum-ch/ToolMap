@@ -49,6 +49,13 @@ class Toolmap(ConanFile):
         # 10.42 keeps the conancenter binaries usable (only mariadb-embedded
         # has to be built, until its recipe accepts pcre2/10.42).
         self.requires("pcre2/10.42", override=True)
+
+        # Crash reporting, crashpad backend (crashpad_handler is part of this package).
+        # The ConanCenter binaries of sentry-native are built with zlib/1.3 while wxWidgets
+        # and GDAL use zlib/1.4: sentry-native (and libunwind on Linux) are built from
+        # sources with --build=missing.
+        self.requires("sentry-native/0.16.8")
+
         if self.settings.os == "Linux":
             # Versions (and gtk recipe revision) used by the conancenter
             # binaries of wxwidgets/3.3.4: newer ones would rebuild gtk and wx.
